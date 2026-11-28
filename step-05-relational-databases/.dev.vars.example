@@ -1,0 +1,9 @@
+# Copy this file to .dev.vars for local development and replace the placeholders.
+# Never commit a real .dev.vars file, Neon connection string, or secret.
+BETTER_AUTH_SECRET=replace-with-a-long-random-value
+DATABASE_URL=postgresql://user:password@ep-example.neon.tech/sales?sslmode=require
+# Optional local URLs. Defaults to the request origin when omitted.
+BETTER_AUTH_URL=http://localhost:8787
+MCP_RESOURCE_URL=http://localhost:8787/mcp
+# Used by `npm run db:seed` to copy the demo company's sales data into your company.
+SEED_ORG_ID=replace-with-your-company-id-from-the-token
