@@ -172,6 +172,33 @@ erDiagram
 
 ## Verification
 
-`npm run typecheck` and `npm test` pass locally. The test suite uses a fake database client to prove the tools bind the company from the token, never accept SQL, and report the flat-sheet anomalies. Local tests do not contact Neon.
+`npm run typecheck` and `npm test` pass locally (8 tests). The test suite uses a fake database client to prove the tools bind the company from the token, never accept SQL, and report the flat-sheet anomalies. Local tests do not contact Neon.
 
-Deployment and cross-client checks are not yet recorded here; this step has not been deployed. Screenshots of the model explaining the schema and answering a business question will be added after Claude and ChatGPT verification.
+### Deployed server
+
+- Worker: `learn-mcp-step-05`
+- MCP endpoint: `https://learn-mcp-step-05.zartajalichanna25.workers.dev/mcp`
+- Deployment version ID: `45403ca1-6c61-43ca-bf28-9473841b7480`
+- Auth D1 database: `learn-mcp-step-05-auth` (`a22aa788-ea7e-4f59-adcf-1c2df962e398`)
+- Neon project: `learn-mcp-step-05` (`proud-firefly-45174528`)
+- Neon grading branch: `step-05` (`br-misty-poetry-bixobkf9`)
+- Neon experiment branch: `step-05-dev` (`br-royal-king-bi73znj4`)
+- CIMD: `https://cdn.jsdelivr.net/gh/Zartaj2024/learn-mcp@main/step-05-relational-databases/inspector-client.json`
+
+Public checks after deployment:
+
+- `GET /health` returned `200`.
+- Unauthenticated `POST /mcp` returned `401` with an OAuth protected-resource challenge.
+- `/.well-known/oauth-protected-resource/mcp` returned `200`.
+- `/api/auth/.well-known/oauth-authorization-server` returned `200`.
+- The CIMD URL returned `200`.
+
+To avoid creating new accounts, the Step 4 `user`, `account`, `organization` and `member` rows were copied into the Step 5 D1 database. Neon was seeded for every company in that auth database. The sample data uses 14 orders per company, including `org-demo`.
+
+### Cross-client checks
+
+- **claude.ai — passed.** A custom connector named `Learn MCP Step 05` was added with the deployed `/mcp` URL. OAuth sign-in and consent completed. Claude called `describe_schema`, `answer_business_question` for `monthly_revenue` and `top_products`, and `compare_designs` for `monthly_revenue`. The business tools returned the seeded rows; the comparison returned 12 rows from both the flat sheet and the 3NF tables and reported no differences, while explaining the flat-sheet update, insert and delete anomalies. Screenshot: `screenshots/claude-step05.jpg`.
+- **Claude Desktop — passed.** The `Learn MCP Step 05` custom connector from the claude.ai account appeared under **Settings → Plugins → Connectors** in Claude Desktop. After enabling it, Claude called `describe_schema`, `answer_business_question` for `monthly_revenue` and `top_products`, and `compare_designs` for `monthly_revenue`. The results matched claude.ai: the product query totalled 6,634.50 across 8 products, and the comparison returned 12 rows from both designs with no differences plus the flat-sheet update, insert and delete anomalies. Note that on this machine the `mcp-remote` entry in `%LOCALAPPDATA%\Claude-3p\claude_desktop_config.json` was not read by Claude Desktop 1.8555.2; the account connector did the work. Screenshot: `screenshots/claude-desktop-step05.jpg`.
+- **ChatGPT developer mode — passed.** The Step 4 custom app was removed and `Learn MCP Step 05` was added with the deployed `/mcp` URL. OAuth sign-in and consent completed. ChatGPT called `describe_schema`, `answer_business_question` for `monthly_revenue` and `top_products`, and read back the seeded rows. Screenshot: `screenshots/chatgpt-step05.jpg`.
+
+MCP Inspector can be used if a client does not show a primitive; the Step 5 server intentionally exposes tools only. No Step 5 tag has been created yet.
