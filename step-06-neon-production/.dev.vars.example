@@ -1,0 +1,16 @@
+# Copy this file to .dev.vars for local development and replace the placeholders.
+# Never commit a real .dev.vars file, Neon connection string, or secret.
+BETTER_AUTH_SECRET=replace-with-a-long-random-value
+# The owner role runs migrations and seeds the teaching data.
+MIGRATION_DATABASE_URL=postgresql://owner:password@ep-example.neon.tech/neondb?sslmode=require
+# The connector role is what the Worker uses. It can read and write business
+# rows but cannot change the schema, and it has no BYPASSRLS.
+DATABASE_URL=postgresql://app_connector:password@ep-example.neon.tech/neondb?sslmode=require
+# Set this only when you want to reuse the same connector password in another
+# environment. Otherwise `npm run db:role` generates one per branch.
+CONNECTOR_PASSWORD=replace-with-a-long-hex-password
+# Optional local URLs. Defaults to the request origin when omitted.
+BETTER_AUTH_URL=http://localhost:8787
+MCP_RESOURCE_URL=http://localhost:8787/mcp
+# Used by `npm run db:seed` to copy the demo company's sales data into your company.
+SEED_ORG_ID=replace-with-your-company-id-from-the-token
