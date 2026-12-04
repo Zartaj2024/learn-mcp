@@ -169,6 +169,6 @@ Pool sizes stayed at the configured max of 4, with **0** waiting clients across 
 
 - Claude Desktop needs the connector attached in a chat through the composer's Plugins picker; until it is attached, Claude reports that no tools are available even though the connector is connected at the account level.
 - On this machine, Claude Desktop 1.8555.2 reads account-synced plugins, not the `mcpServers` block in `claude_desktop_config.json`. Adding the account connector was the working path.
-- The CIMD URL points at this fork's `main` branch. It resolves only after the Step 6 folder is pushed; before that it returns `404`, while the earlier steps' CIMD files still resolve.
+- The CIMD URL points at this fork's `main` branch. It resolves once the Step 6 folder is pushed; after this step's push it returned `200` with the expected JSON, like the earlier steps' CIMD files.
 - `compatibility_date` is `2026-11-30` because the local workerd binary rejects `2026-12-03`.
 - The Step 6 `README.md` is the bootcamp's file and was not edited; these notes are the learner write-up.
