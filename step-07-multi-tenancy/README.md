@@ -1,7 +1,5 @@
 # Step 07: Multi-Tenant MCP Servers and Databases
 
-> 🚧 **Under development.** This step is being written. The plan below shows what it will cover, and the code and instructions are coming soon.
-
 Almost every server you build for a client, and every product you sell, serves many companies from one deployment. Each company (a *tenant*) has its own people, settings and data, and no tenant may ever see another's. Steps 4 to 6 gave every user a company, put an `org_id` on every row and turned on row-level security. This step makes multi-tenancy the architecture of the whole server: you choose an isolation model for each kind of customer, carry one tenant context through every tool call, give each company its own settings and sign-in, build tenant-scoped helpers that every later step reuses for keys, Durable Objects, queue messages, Workflow runs, tasks and events, and prove isolation with a cross-tenant test suite.
 
 > 🏬 **Stockroom's ask:** Stockroom is signing many small distributors on a shared plan and one large retailer that insists on its own database and its own sign-in. One deployment must serve them all, and a single leak between them would end Stockroom's business.
@@ -10,16 +8,16 @@ Almost every server you build for a client, and every product you sell, serves m
 
 This bootcamp is the hands-on companion to [The AI Agent Factory](https://agentfactory.panaversity.org/). Study these lessons from the book **before** you start building this step:
 
-- [18.9 What a tenant is](https://agentfactory.panaversity.org/building-ai-workers/securing-connectors/what-a-tenant-is/). A product serves many companies, and each company's people and data stay apart.
-- [18.10 Where the tenant comes from](https://agentfactory.panaversity.org/building-ai-workers/securing-connectors/where-the-tenant-comes-from/). The company comes from the verified token, never from what the model sends.
-- [18.12 What else carries the company](https://agentfactory.panaversity.org/building-ai-workers/securing-connectors/what-else-carries-the-company/). Keys, caches, logs and background work must carry the company too.
-- [18.14 A company's life, in the sign-in server](https://agentfactory.panaversity.org/building-ai-workers/securing-connectors/a-companys-life/). Creating a company, inviting and removing members, and closing it.
+- [18.9 How does one connector serve many companies?](https://agentfactory.panaversity.org/building-ai-workers/securing-connectors/what-a-tenant-is/). A product serves many companies, and each company's people and data stay apart.
+- [18.10 Which company is this request for?](https://agentfactory.panaversity.org/building-ai-workers/securing-connectors/where-the-tenant-comes-from/). The company comes from the verified token, never from what the model sends.
+- [18.12 What can still leak after the token is checked?](https://agentfactory.panaversity.org/building-ai-workers/securing-connectors/what-else-carries-the-company/). Keys, caches, logs and background work must carry the company too.
+- [18.14 How does a company come in, change and leave?](https://agentfactory.panaversity.org/building-ai-workers/securing-connectors/a-companys-life/). Creating a company, inviting and removing members, and closing it.
 - [19.7 Shared tables, or a database per company?](https://agentfactory.panaversity.org/building-ai-workers/business-data-and-retrieval/three-ways-to-keep-data-apart/). Shared tables, a schema per company or a database per company, and when to use each.
 - [19.9 What if the last call's company is still set?](https://agentfactory.panaversity.org/building-ai-workers/business-data-and-retrieval/one-company-per-transaction/). Setting the company for one transaction only, so a pooled connection never leaks it.
 - [19.11 How does each company keep its own rules and data?](https://agentfactory.panaversity.org/building-ai-workers/business-data-and-retrieval/each-companys-own-rules-and-data/). Per-company settings and rules without per-company code.
 - [19.12 How do you prove the data stays apart?](https://agentfactory.panaversity.org/building-ai-workers/business-data-and-retrieval/proving-the-data-stays-apart/). Tests that try to cross the line, and must fail.
 - [Field guide F9, The multi-tenant sign-in checklist](https://agentfactory.panaversity.org/building-ai-workers/securing-connectors/field-guide-securing-connectors/#f9-the-multi-tenant-sign-in-checklist) and [F7, The multi-tenant data checklist](https://agentfactory.panaversity.org/building-ai-workers/business-data-and-retrieval/field-guide-business-data-and-retrieval/#f7-the-multi-tenant-data-checklist). The checks you will turn into tests.
-- *Optional:* [18.13 Proving the sign-in keeps companies apart](https://agentfactory.panaversity.org/building-ai-workers/securing-connectors/proving-the-sign-in-keeps-companies-apart/) and [19.10 What can still leak when the rows are safe?](https://agentfactory.panaversity.org/building-ai-workers/business-data-and-retrieval/where-the-guarantee-stops/). What row-level security does not cover.
+- *Optional:* [18.13 How do you prove companies stay apart?](https://agentfactory.panaversity.org/building-ai-workers/securing-connectors/proving-the-sign-in-keeps-companies-apart/) and [19.10 What can still leak when the rows are safe?](https://agentfactory.panaversity.org/building-ai-workers/business-data-and-retrieval/where-the-guarantee-stops/). What row-level security does not cover.
 
 **Official docs.** Keep these open while you build:
 
@@ -42,6 +40,8 @@ Clients rarely want a server for one person. A distributor wants one for every b
 - **What it solves.** Data leaks between customers, per-customer forks of the code, enterprise customers who need their own sign-in or their own database, and noisy neighbours that slow everyone down.
 - **Alternatives.** A separate deployment per customer (simple isolation, but every update ships many times and costs grow per customer), or a database per tenant for everyone (strong isolation, harder migrations and higher cost). Most products use shared tables by default and a dedicated database only for customers who pay or must comply.
 
+**In the Agent Factory Stack.** Tenant isolation spans every layer of the stack, from the verified token in Better Auth to row-level security in Neon. See [Where each technology appears in this bootcamp](../docs/agent-factory-stack.md#where-each-technology-appears-in-this-bootcamp) in the stack guide.
+
 ## What you will learn
 
 - Compare the three isolation models (shared schema with row-level security, schema per tenant, database or Neon project per tenant) on isolation, cost, migrations, noisy neighbours and compliance, and choose one per kind of customer
@@ -62,7 +62,7 @@ The step 6 sales server, made multi-tenant by design:
 - A tenant router: shared-tier companies go through the shared Hyperdrive config with row-level security, and an enterprise company goes through its own Hyperdrive config to its own Neon database, with the same migrations applied to both.
 - Company tools: `list_my_companies`, `get_company_settings`, `update_company_settings` (admin only, cached in KV under `org:<orgId>:settings`), `invite_member` and `remove_member` (admin only).
 - Optional: per-company single sign-on, linking one company's OIDC provider to its organization.
-- `tests/tenancy/`: a cross-tenant suite with two companies (one shared, one dedicated) that tries guessed order IDs, resource URIs, KV keys, a tool with its `WHERE` clause removed, switching to a company you don't belong to, and access after removal. Every attempt must fail.
+- `test/tenancy/`: a cross-tenant suite with two companies (one shared, one dedicated) that tries guessed order IDs, resource URIs, KV keys, a tool with its `WHERE` clause removed, switching to a company you don't belong to, and access after removal. Every attempt must fail.
 
 ## Key concepts
 
@@ -75,7 +75,7 @@ The step 6 sales server, made multi-tenant by design:
 - **Noisy neighbour**: One tenant's heavy use slowing everyone, handled with per-company limits and, if needed, a dedicated tier.
 - **Cross-tenant test**: A test that acts as one company and tries to reach another's data, and passes only if it fails.
 
-## Planned outline
+## Outline
 
 1. Tenants, and the three ways to keep their data apart
 2. Choosing an isolation model per kind of customer
@@ -94,14 +94,14 @@ The step 6 sales server, made multi-tenant by design:
 
 ## Build it with Claude Code
 
-Every step is built with **Claude in a thread of your bootcamp's Claude project**, working on your local clone (see [How we work](../README.md#how-we-work-local-first-human-in-the-loop)). Follow the instructions in order and paste each prompt into the thread. Read what Claude proposes before you approve it, because understanding the code is the point. Claude never commits or pushes: you review the changes, then commit and push them in GitHub Desktop. The prompts use Anthropic's `build-mcp-server` and `build-mcp-app` skills (see [Built-in skills](../README.md#built-in-skills)).
+> 🧭 **Work with the [Panaversity AI Method](../docs/panaversity-ai-method.md).** Read Stockroom's ask and the submission checklist first, paste the prompts below as your brief, then improve, check and commit with the [end-of-step prompt](../docs/panaversity-ai-method.md#a-prompt-for-the-end-of-each-step).
 
-> These prompts are a draft and will be refined as the step is developed.
+Every step is built with **Claude in a thread of your bootcamp's Claude project**, working on your local clone (see [How we work](../README.md#how-we-work-local-first-human-in-the-loop)). Follow the instructions in order and paste each prompt into the thread. Read what Claude proposes before you approve it, because understanding the code is the point. Claude never commits or pushes: you review the changes, then commit and push them in GitHub Desktop. The prompts use Anthropic's `build-mcp-server` and `build-mcp-app` skills (see [Built-in skills](../README.md#built-in-skills)).
 
 **1. Start a new thread for this step in your bootcamp's Claude project, then copy your step 6 code into `step-07-multi-tenancy/`.**
 
 ```text
-Copy my step-06 code into step-07-multi-tenancy/ so I can build on it. Copy only the source and config files: skip README.md (this folder already has the bootcamp's README, which must not change), NOTES.md, node_modules/, .wrangler/, dist/ and .dev.vars. Then rename the Worker in the wrangler config to learn-mcp-step-07 so it deploys alongside my earlier steps instead of replacing them, run npm install, and confirm the project still builds. Then create a Neon branch named step-07 from my step-06 branch and point this step's database settings (the connection string in .dev.vars and as a secret, and Hyperdrive once the server uses it) at the new branch, so my earlier steps keep working while they are graded.
+Copy my step-06 code into step-07-multi-tenancy/ and set it up as a new step by following "Copying a step" in AGENTS.md, so it deploys as learn-mcp-step-07 with its own resources and my earlier steps keep working while they are graded. Before you create anything, list what you will copy, rename and create, and tell me anything I have to do by hand.
 ```
 
 **2. Switch to plan mode and write the tenancy decision record.**
@@ -110,7 +110,7 @@ Copy my step-06 code into step-07-multi-tenancy/ so I can build on it. Copy only
 Read the Neon multitenancy guide and the book lessons linked in this step. Compare shared schema with row-level security, schema per tenant, and database (or Neon project) per tenant on isolation, cost, migrations, noisy neighbours, backups and compliance. Recommend shared schema with RLS for most companies and a dedicated Neon database for an enterprise tier, and write the comparison and decision to step-07-multi-tenancy/TENANCY.md. Then list every place this server touches company data (tools, resources, prompts, KV, logs) and plan how each gets the tenant context. Don't change code yet.
 ```
 
-**3. One tenant context per request.**
+**3. One tenant context per request.** Book lesson 18.14 notes that a removed person's token keeps working until it runs out (up to 10 minutes in the book's example). This step closes that gap by checking membership and role against the database on every request.
 
 ```text
 Add a tenant module that resolves { orgId, userId, role, tier } once per request and passes it to every tool, resource and prompt handler. The company comes only from the verified token: the user picks it when they connect, and a token speaks for one company for its whole life. On every request, check that the user is still a member of that company and read their current role from the membership table, so a removed member or a demoted admin loses access on the next call. Membership decides which company's data a call may touch; the role decides what the call may do there. Add negative tests: a removed member's token, a demoted admin calling an admin tool, and a tool argument that names another company. No tool may accept an org_id or user_id as input. Add helpers tenantKey(ctx, ...parts) for KV keys, tenantObjectName(ctx) for Durable Object names, and a TenantEnvelope type ({ orgId, userId, requestId }) for later queue messages, Workflow params, tasks and events, with unit tests.
@@ -125,7 +125,7 @@ Add a tenants table (org_id, tier, database binding name) and a tenant router th
 **5. Company settings, members and switching.**
 
 ```text
-Add list_my_companies (which tells the user to reconnect to work in another company; no tool changes the company a token speaks for), get_company_settings and an admin-only update_company_settings (currency, fiscal year start, sales threshold), stored in Neon with RLS and cached in Workers KV under tenantKey(ctx, "settings"), with the cache cleared on update. Add admin-only invite_member and remove_member using Better Auth's organization plugin, and make a removed member lose access on their next call. Set the right annotations and return clear 403-style errors for members.
+Add list_my_companies (which tells the user to reconnect to work in another company; no tool changes the company a token speaks for), get_company_settings and an admin-only update_company_settings (currency, fiscal year start, sales threshold), stored in Neon with RLS and cached in Workers KV under tenantKey(ctx, "settings"), with the cache cleared on update. Add admin-only invite_member and remove_member using Better Auth's organization plugin, and make a removed member lose access on their next call. The plugin's endpoints expect a signed-in browser session, not the connector's OAuth token, so the tools write through Better Auth's database adapter inside the tenant context, checking the caller's admin role themselves, and the invitee accepts on a signed-in page of the server. The server sends no email, so accept an invitation only for a signed-in user whose verified email matches it, and write that limit down in TENANCY.md. Set the right annotations and return clear 403-style errors for members.
 ```
 
 **6. Optional: per-company single sign-on.**
@@ -137,20 +137,121 @@ Using Better Auth's SSO plugin, link one company's OIDC identity provider to its
 **7. Prove isolation.**
 
 ```text
-Create tests/tenancy/ with two companies, one shared-tier and one dedicated, and tests that act as company A and try to reach company B through every tool, resource and prompt: guessed order IDs, note and resource URIs, KV keys, a query with its WHERE clause removed (RLS must still block it), switching to a company the user doesn't belong to, and access after removal. Every attempt must fail, and the suite must run with npm test. Record the results in TENANCY.md.
+Create test/tenancy/ (inside the existing test/ folder, so the copied Vitest config runs it) with two companies, one shared-tier and one dedicated, and tests that act as company A and try to reach company B through every tool, resource and prompt: guessed order IDs, note and resource URIs, KV keys, a query with its WHERE clause removed (RLS must still block it), switching to a company the user doesn't belong to, and access after removal. Every attempt must fail, and the suite must run with npm test. Record the results in TENANCY.md.
 ```
 
 **8. Deploy and test.**
 
 ```text
-Deploy, then give me prompts to try in Claude and ChatGPT as two users in different companies: list orders, change settings as a member (refused) and as an admin, reconnect as a different company, and ask for another company's order by ID (refused). Show me how to confirm which database each company's queries reached.
+Deploy, then give me prompts to try in Claude and ChatGPT as two users in different companies: list orders, change settings as a member (refused) and as an admin, reconnect as a different company, and ask for another company's order by ID (refused). Include a user in two companies who picks each in turn on the deployed server, because a company picker that works locally can loop once deployed. Show me how to confirm which database each company's queries reached.
 ```
 
 ## Testing targets
 
 - claude.ai and Claude Desktop (primary)
-- ChatGPT (developer mode)
-- The cross-tenant suite in `tests/tenancy/`
+- ChatGPT (custom MCP server)
+- The cross-tenant suite in `test/tenancy/`
+
+## Practice questions
+
+> 📝 **Practice in the CCDV-F 1.1 style.** Ten scenario questions, written like the exam's: each has four options and one right answer. Answer them on your own, without AI and without your code open, in about two minutes each. Write your answers on one line in this step's `NOTES.md` (for example `Practice: 1 B, 2 D, 3 A, …`) before you open the answers, then mark them. They were written for this bootcamp, so they are not the exam's own questions, and they aren't graded: they add nothing to this step's submission checklist. If you miss one, read the book section its answer names. [Step 22](../step-22-know-the-exam/) brings your scores together by exam domain.
+
+**1.** A product has hundreds of small distributors and one large retailer that requires its data in a separate database for compliance. Which isolation design fits? *Choose one.*
+
+- **A.** A dedicated Neon database for every company, so every customer has the same strong isolation
+- **B.** Shared tables with row-level security for everyone, and a contract clause for the retailer
+- **C.** A separate copy of the Worker for each company, each with its own code and its own database
+- **D.** Shared tables with row-level security for most, and a dedicated database for the retailer
+
+**2.** Every tool currently looks up the user's company and role on its own, in slightly different ways. One tool forgot to check the role. What design removes this class of bug? *Choose one.*
+
+- **A.** An ESLint rule that fails the build when a tool handler doesn't call a `checkRole` function
+- **B.** One tenant module that resolves company, user, role and tier from the token once per request
+- **C.** A shared `getTenant(orgId)` helper that each tool calls with the company ID from its input
+- **D.** A review checklist item that asks, for every new tool, whether it checks the user's role
+
+**3.** Company settings are cached in Workers KV under the key `settings`. After the second company signs up, both companies see the same settings. What is the fix? *Choose one.*
+
+- **A.** Build every cache key with the tenant helper, such as `org:<orgId>:settings`
+- **B.** Shorten the KV expiry to ten seconds, so each company reloads its own settings quickly
+- **C.** Store the settings in the tool's description, which the server builds for each company
+- **D.** Keep the settings in module memory, keyed by company, so no KV read is needed
+
+**4.** A user belongs to two companies. A teammate proposes a `switch_company` tool that takes an `orgId`. What does the bootcamp do instead, and why? *Choose one.*
+
+- **A.** Add the tool, but check that the `orgId` passed is one of the user's companies before switching
+- **B.** Add the tool, and store the chosen company in a module-level variable for that user
+- **C.** The company comes from the token chosen at connect time, so the user reconnects to switch
+- **D.** Pick the company with the most recent activity automatically, so the user never needs to switch
+
+**5.** A queue consumer processes an import message hours after a user started it. The message carries the company, user and request ID. What should the consumer do before writing rows? *Choose one.*
+
+- **A.** Write the rows immediately, because the message proves the user was allowed when it was sent
+- **B.** Re-check the user's current membership and role, and stop with a reason if it changed
+- **C.** Ask the model whether the import should continue, because it knows the conversation
+- **D.** Use an admin connection that skips row-level security, because background work has no user
+
+**6.** A team runs the same migrations on the shared database and on each dedicated database by hand, one at a time. One enterprise database is now two migrations behind. What should change? *Choose one.*
+
+- **A.** Add a check on each request that compares schema versions and logs any drift it finds
+- **B.** Run migrations from CI on the shared database, and on others on request
+- **C.** Move the enterprise company back to the shared tables to avoid drift
+- **D.** A script that applies every pending migration to all tenant databases in one run
+
+**7.** A cross-tenant test suite passes every time. A reviewer asks how the team knows it would catch a leak. What is the best answer? *Choose one.*
+
+- **A.** It runs in CI on every push, so any leak would show up as a failing build the same day
+- **B.** It covers every tool, so if a tool leaked data, one of the tests would read the leaked row
+- **C.** We planted a bug, a tool with its `WHERE` removed, and the suite failed on it
+- **D.** Two senior developers reviewed the tests and agreed that they look complete and correct
+
+**8.** One company's large import slows every other company's tool calls. What is this called, and what is a fitting first fix? *Choose one.*
+
+- **A.** A noisy neighbour; add per-company limits, and move the company to a dedicated tier if needed
+- **B.** A cache stampede; turn off KV caching for that company until its import finishes
+- **C.** A cross-tenant leak; fail the step and rotate every secret in the deployment
+- **D.** A cold start; deploy the Worker to more regions so the import runs closer to the database
+
+**9.** A team wants Claude Code to route every query through the tenant helper, and wants that rule to hold even when a prompt or a tired reviewer misses it. Where should the rule live? *Choose one.*
+
+- **A.** Only in `CLAUDE.md`, because the agent reads that file at the start of every session
+- **B.** In `CLAUDE.md` for the agent, and in an architecture check that fails CI on a breach
+- **C.** In `CLAUDE.md`, and in a hook that reminds the agent of it after each file edit
+- **D.** In `CLAUDE.md`, and in a reviewer subagent the developer runs before merging
+
+**10.** An enterprise company wants its staff to sign in with its own identity provider and land in its own company automatically. Which design does this? *Choose one.*
+
+- **A.** Read the company from the email domain at sign-in, and add the user to that company's organization
+- **B.** Give that company's staff a separate connector URL, with its own copy of the server's code
+- **C.** Link the company's OIDC provider to its organization, so sign-ins through it map to that company
+- **D.** Store the company ID in a cookie on first sign-in, and read it back on every later tool call
+
+### Answers
+
+<details>
+<summary>Open the answers only after you have answered all ten</summary>
+
+**1. D.** Choose the model per kind of customer, and hide the choice behind a tenant router. (A) multiplies cost and migrations for small customers, (B) doesn't meet the retailer's requirement, and (C) multiplies deployments. *Domain 1, Agents and Workflows (1.1 Architecture and Runtime Selection). Read:* [19.7 Shared tables, or a database per company?](https://agentfactory.panaversity.org/building-ai-workers/business-data-and-retrieval/three-ways-to-keep-data-apart/)
+
+**2. B.** One place resolves the tenant from the verified token and hands it to every handler. (A) checks that a call exists but leaves each tool's lookup different, (C) shares the code but takes the company from tool input instead of the token, and (D) relies on reviewers catching the next miss. *Domain 7, Security and Safety (7.2 Deterministic Guardrails and Least Privilege). Read:* [18.10 Which company is this request for?](https://agentfactory.panaversity.org/building-ai-workers/securing-connectors/where-the-tenant-comes-from/)
+
+**3. A.** Keys, caches and names must carry the company. (B) only shortens the leak, (C) misuses descriptions, and (D) keeps state in memory. *Domain 7, Security and Safety (7.2 Deterministic Guardrails and Least Privilege). Read:* [18.12 What can still leak after the token is checked?](https://agentfactory.panaversity.org/building-ai-workers/securing-connectors/what-else-carries-the-company/)
+
+**4. C.** No tool takes a company ID; the company is chosen when the user connects and lives in the verified token. (A) still puts the company in tool input, (B) keeps state in memory, and (D) guesses. *Domain 7, Security and Safety (7.2 Deterministic Guardrails and Least Privilege). Read:* [18.10 Which company is this request for?](https://agentfactory.panaversity.org/building-ai-workers/securing-connectors/where-the-tenant-comes-from/)
+
+**5. B.** Rights can change after work starts, so the handler re-checks before each consequential action. (A) trusts a stale snapshot, (C) asks the model to authorize, and (D) removes the database guard. *Domain 7, Security and Safety (7.2 Deterministic Guardrails and Least Privilege). Read:* [18.14 How does a company come in, change and leave?](https://agentfactory.panaversity.org/building-ai-workers/securing-connectors/a-companys-life/)
+
+**6. D.** Migrations must reach every tenant database, by script, so tools never depend on a tier. (A) detects drift without fixing it, (B) automates only the shared database and leaves dedicated ones to memory, and (C) drops the enterprise tier instead of fixing the process. *Domain 2, Applications and Integration (2.3 Configuration and SDLC Integration). Read:* [19.6 How do you change tables that are in use?](https://agentfactory.panaversity.org/building-ai-workers/business-data-and-retrieval/changing-the-tables-safely/)
+
+**7. C.** A test that has never failed proves little; a planted bug shows it can. (A) and (B) assume the tests detect leaks, and (D) is opinion, not evidence. *Domain 4, Eval, Testing, and Debugging (4.1 Evaluation Design). Read:* [19.12 How do you prove the data stays apart?](https://agentfactory.panaversity.org/building-ai-workers/business-data-and-retrieval/proving-the-data-stays-apart/)
+
+**8. A.** Per-company limits contain one tenant's load, and a dedicated tier is the next step. (B), (C) and (D) name different problems. *Domain 1, Agents and Workflows (1.1 Architecture and Runtime Selection). Read:* [19.7 Shared tables, or a database per company?](https://agentfactory.panaversity.org/building-ai-workers/business-data-and-retrieval/three-ways-to-keep-data-apart/)
+
+**9. B.** Tell the agent where it reads, and enforce what must always hold in a check that blocks. (A) is a reminder only, (C) adds another reminder that blocks nothing, and (D) depends on someone remembering to run the reviewer. *Domain 3, Claude Code (3.1 Claude Code Operation). Read:* [15.10 Architecture is the control](https://agentfactory.panaversity.org/building-ai-workers/code-review/architecture-is-the-control/)
+
+**10. C.** Per-company SSO maps the identity provider to an organization. (A) trusts an email domain instead of the company's own identity provider, (B) multiplies deployments, and (D) takes the company from a value the client can change. *Domain 8, Tools and MCP (8.2 MCP Server Development and Integration). Read:* [18.14 How does a company come in, change and leave?](https://agentfactory.panaversity.org/building-ai-workers/securing-connectors/a-companys-life/)
+
+</details>
 
 ## Submission checklist
 
@@ -163,9 +264,12 @@ Submit through your **fork**, following [SUBMITTING.md](../SUBMITTING.md). ⛔ D
 - [ ] TENANCY.md has the isolation-model comparison, your decision and the test results
 - [ ] Tenant isolation: the cross-tenant suite passes for a shared-tier and a dedicated-tier company, and no tool accepts a company or user ID as input
 - [ ] It works in claude.ai or Claude Desktop
-- [ ] It works in ChatGPT (developer mode)
+- [ ] It works in ChatGPT (custom MCP server)
+- [ ] Screenshots are committed in this step's folder as `claude.png` and `chatgpt.png` (add more files if you need them, and crop out anything private), showing two users in different companies each seeing only their own data, and of a cross-company request being refused, in **Claude** and **ChatGPT**
+- [ ] NOTES.md starts with this step's live `/mcp` URL
+- [ ] **[Reflection](../docs/take-charge-of-your-own-learning.md#after-each-step-reflect):** `NOTES.md` ends with three lines in your own words: what you learned, what was hard and how you got past it, and what you will learn next on your own
 - [ ] Tagged `step-07-done` and pushed (in GitHub Desktop: **History**, right-click the commit, **Create Tag…**, then **Push origin**)
-- [ ] Submitted in the form: fork URL, tag `step-07-done`, live server URL, and screenshots of two users in different companies each seeing only their own data, and of a cross-company request being refused, in **Claude** and **ChatGPT**
+- [ ] Submitted once through the [form](https://forms.gle/u1m8F7UjDJxk3J9M6), or your response there updated: fork URL, the last step you completed and its live server URL (see [SUBMITTING.md](../SUBMITTING.md#8-submit-your-work))
 
 ## References
 

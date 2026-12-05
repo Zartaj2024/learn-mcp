@@ -1,7 +1,5 @@
 # Step 19: Generative UI: An Intent-Driven Sales Dashboard
 
-> 🚧 **Under development.** This step is being written. The plan below shows what it will cover, and the code and instructions are coming soon.
-
 Put the bootcamp's north star to work on the sales server. A user asks in plain language, for example "show me last quarter's sales forecast", and the model chooses and fills the right widget with live Neon data, in both Claude and ChatGPT.
 
 > 🏬 **Stockroom's ask:** Stockroom's customers' managers don't want to learn a dashboard. They want to ask "how did we do last quarter?" and get the right screen. This is the feature Stockroom will sell on.
@@ -10,10 +8,10 @@ Put the bootcamp's north star to work on the sales server. A user asks in plain 
 
 This bootcamp is the hands-on companion to [The AI Agent Factory](https://agentfactory.panaversity.org/). Study these lessons from the book **before** you start building this step:
 
-- [20.10 Screens the AI designs](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/screens-the-ai-designs/). Fixed, approved-parts and open screens. This is the core of generative UI.
-- [20.16 How the pieces fit](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/how-the-pieces-fit/). Core MCP plus extensions as one connector, and common mistakes.
-- [20.4 Who a click acts as](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/who-a-click-acts-as/). Who a widget action runs as.
-- [20.7 Untrusted text on the screen](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/untrusted-text-on-the-screen/). Handling text you didn't write safely in a widget.
+- [20.10 Should the AI design the screen?](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/screens-the-ai-designs/). Fixed, approved-parts and open screens. This is the core of generative UI.
+- [20.15 How do the pieces fit together?](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/how-the-pieces-fit/). Core MCP plus extensions as one connector, and common mistakes.
+- [20.4 Who does a click act as?](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/who-a-click-acts-as/). Who a widget action runs as.
+- [20.7 What if the data holds page code?](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/untrusted-text-on-the-screen/). Handling text you didn't write safely in a widget.
 - [Lab 20b, a full interactive app](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/lab-review-workspace/). A worked example the size of this step.
 
 **Official docs.** Keep these open while you build:
@@ -24,7 +22,7 @@ This bootcamp is the hands-on companion to [The AI Agent Factory](https://agentf
 
 ## Why this step matters
 
-This is the bootcamp's north star, Generative UI + MCP: an app built around intent instead of navigation. The interface comes out of the user's request, and MCP supplies the tools, data, skills and governance behind it. It is also the last step on the sales server before the step 21 capstone, where you build a new product from the same parts.
+This is the bootcamp's north star, Generative UI + MCP: an app built around intent instead of navigation. The interface comes out of the user's request, and MCP supplies the tools, data, skills and governance behind it. It is also the last feature the sales server gets: step 20 puts a price on it, and in the step 21 capstone you build a new product from the same parts.
 
 ## Why this technology in an MCP server: Generative UI
 
@@ -32,6 +30,8 @@ This is the bootcamp's north star, Generative UI + MCP: an app built around inte
 - **Why an MCP server uses it.** MCP is how the model reaches your tools, data and widgets, and MCP Apps is how the chosen screen reaches the chat. The server's job is to make the right screen easy to choose and safe to show.
 - **What it solves.** Fixed dashboards that never quite match the question, and one-widget-per-tool designs that can't combine views.
 - **Alternatives.** A fixed dashboard app, one fixed widget per tool (step 9), or letting the model generate its own HTML ("open screens" in book lesson 20.10), which is harder to keep safe.
+
+**In the Agent Factory Stack.** The dashboard is the connector-native idea in full: the model chooses the screen, and your server supplies the capabilities and data. See [From a traditional app to a connector-native app](../docs/agent-factory-stack.md#from-a-traditional-app-to-a-connector-native-app) in the stack guide.
 
 ## What you will learn
 
@@ -51,7 +51,7 @@ A complete, deployed sales-insights server where the dashboard is generated from
 - **Composable widgets**: Small, well-described components the model can choose from.
 - **Governance**: Auth, annotations and confirmations keep generative UI safe.
 
-## Planned outline
+## Outline
 
 1. The dashboard brief and architecture
 2. Building the widget library
@@ -67,14 +67,14 @@ A complete, deployed sales-insights server where the dashboard is generated from
 
 ## Build it with Claude Code
 
-Every step is built with **Claude in a thread of your bootcamp's Claude project**, working on your local clone (see [How we work](../README.md#how-we-work-local-first-human-in-the-loop)). Follow the instructions in order and paste each prompt into the thread. Read what Claude proposes before you approve it, because understanding the code is the point. Claude never commits or pushes: you review the changes, then commit and push them in GitHub Desktop. The prompts use Anthropic's `build-mcp-server` and `build-mcp-app` skills (see [Built-in skills](../README.md#built-in-skills)).
+> 🧭 **Work with the [Panaversity AI Method](../docs/panaversity-ai-method.md).** Read Stockroom's ask and the submission checklist first, paste the prompts below as your brief, then improve, check and commit with the [end-of-step prompt](../docs/panaversity-ai-method.md#a-prompt-for-the-end-of-each-step).
 
-> These prompts are a draft and will be refined as the step is developed.
+Every step is built with **Claude in a thread of your bootcamp's Claude project**, working on your local clone (see [How we work](../README.md#how-we-work-local-first-human-in-the-loop)). Follow the instructions in order and paste each prompt into the thread. Read what Claude proposes before you approve it, because understanding the code is the point. Claude never commits or pushes: you review the changes, then commit and push them in GitHub Desktop. The prompts use Anthropic's `build-mcp-server` and `build-mcp-app` skills (see [Built-in skills](../README.md#built-in-skills)).
 
 **1. Start a new thread for this step in your bootcamp's Claude project, then copy your step 18 code into `step-19-generative-ui-dashboard/`.**
 
 ```text
-Copy my step-18 code into step-19-generative-ui-dashboard/ so I can build on it. Copy only the source and config files: skip README.md (this folder already has the bootcamp's README, which must not change), NOTES.md, node_modules/, .wrangler/, dist/ and .dev.vars. Then rename the Worker in the wrangler config to learn-mcp-step-19 so it deploys alongside my earlier steps instead of replacing them, run npm install, and confirm the project still builds. Then create a Neon branch named step-19 from my step-18 branch and point this step's database settings (the connection string in .dev.vars and as a secret, and Hyperdrive once the server uses it) at the new branch, so my earlier steps keep working while they are graded.
+Copy my step-18 code into step-19-generative-ui-dashboard/ and set it up as a new step by following "Copying a step" in AGENTS.md, so it deploys as learn-mcp-step-19 with its own resources and my earlier steps keep working while they are graded. Before you create anything, list what you will copy, rename and create, and tell me anything I have to do by hand.
 ```
 
 **2. Switch to plan mode and design the dashboard.**
@@ -110,7 +110,108 @@ Summarize where generative UI worked well and where a fixed UI would have been b
 ## Testing targets
 
 - claude.ai and Claude Desktop (primary)
-- ChatGPT (developer mode)
+- ChatGPT (custom MCP server)
+
+## Practice questions
+
+> 📝 **Practice in the CCDV-F 1.1 style.** Ten scenario questions, written like the exam's: each has four options and one right answer. Answer them on your own, without AI and without your code open, in about two minutes each. Write your answers on one line in this step's `NOTES.md` (for example `Practice: 1 B, 2 D, 3 A, …`) before you open the answers, then mark them. They were written for this bootcamp, so they are not the exam's own questions, and they aren't graded: they add nothing to this step's submission checklist. If you miss one, read the book section its answer names. [Step 22](../step-22-know-the-exam/) brings your scores together by exam domain.
+
+**1.** A manager asks "how did we do last quarter?". The server has a sales chart, a KPI card and an orders table. Which design lets the model build the right screen safely? *Choose one.*
+
+- **A.** Let the model write a new HTML page for each answer, so every screen is unique
+- **B.** Show all three widgets for every question, so the manager always sees everything
+- **C.** A library of approved, well-described widgets the model can choose and combine
+- **D.** A menu inside the chat where the manager picks the widget before asking
+
+**2.** The dashboard widget asks the server for "sales for company 42" when a user clicks a filter. What should the server do? *Choose one.*
+
+- **A.** Return company 42's sales, because the widget was rendered for that company
+- **B.** Return an error, because widgets are not allowed to call tools
+- **C.** Ask the model to confirm the company before answering the widget
+- **D.** Ignore the company in the request and use the signed-in user's company
+
+**3.** A product name like `<script>…</script>` appears in a dashboard KPI card and runs. What is the right fix in the widget? *Choose one.*
+
+- **A.** Render names as text with React, never as raw HTML
+- **B.** Escape angle brackets in names when they are saved
+- **C.** Show product IDs instead of product names on every single card
+- **D.** Strip script tags from names with a regex first
+
+**4.** The dashboard works well in Claude. In ChatGPT, the model uses one widget for every question. What should the team do first? *Choose one.*
+
+- **A.** Rewrite every tool description at once to name ChatGPT's widget style
+- **B.** Switch the widgets to ChatGPT's own Apps SDK calls in that client
+- **C.** Add a note to each tool result telling ChatGPT which widget fits best
+- **D.** Run the eval prompts in ChatGPT, and fix descriptions where it fails
+
+**5.** A teammate wants the dashboard's order-entry widget to submit orders without any server check, because the model only shows it to managers. What is wrong? *Choose one.*
+
+- **A.** Nothing, because only managers are ever shown the widget
+- **B.** The widget should ask for the user's password before submitting
+- **C.** Visibility is not a permission; the server must check the role
+- **D.** Orders should be submitted by the model, not by a widget
+
+**6.** A user asks for "pending imports and my draft order". Which sources should the composed screen draw on? *Choose one.*
+
+- **A.** Only Neon, because every screen must come from the business database
+- **B.** The import status in Neon and the draft in the user's Durable Object
+- **C.** The import queue's pending messages, and the draft copied into KV
+- **D.** Neon for both, after the tool copies the draft from the Durable Object
+
+**7.** A dashboard result includes every order for the quarter so the widget can draw a chart. The chat slows down. What is the fix? *Choose one.*
+
+- **A.** Total on the server, and send only what the chart needs
+- **B.** Send the orders in pages, and let the widget fetch more
+- **C.** Draw the chart as an image on the server and send the image
+- **D.** Send the orders with only their date and amount fields
+
+**8.** This bootcamp's `CLAUDE.md` holds a single line, `@AGENTS.md`. What does that line do when Claude Code starts a session in the repo? *Choose one.*
+
+- **A.** It asks Claude to hand step work to a subagent named AGENTS defined in the repo
+- **B.** It imports the contents of `AGENTS.md` into the instructions Claude Code loads
+- **C.** It links `AGENTS.md`, which Claude opens only when a prompt asks it to read it
+- **D.** It marks `AGENTS.md` as protected, so Claude Code asks before it edits the file
+
+**9.** A teammate asks what the model knows about a dashboard it just showed. Which statement is right? *Choose one.*
+
+- **A.** It sees the rendered pixels and can describe them to the user
+- **B.** It knows nothing, so it can't talk about the dashboard at all
+- **C.** It knows everything the user clicks, as soon as it happens
+- **D.** Only what the tool result and the widget's updates tell it
+
+**10.** A designer sends a screenshot of how the sales dashboard should look. The developer wants Claude Code to match it in the React widget. What is the best way to give Claude the design? *Choose one.*
+
+- **A.** Attach the screenshot to the prompt, and ask for a plan that maps it to components
+- **B.** Upload it to an image host first, then paste its link so Claude can open it later
+- **C.** Ask Claude to generate the widget, then attach the screenshot to review it after
+- **D.** Save it in the repo and mention its file name, without asking for a plan first
+
+### Answers
+
+<details>
+<summary>Open the answers only after you have answered all ten</summary>
+
+**1. C.** Composing from approved parts keeps the screen safe while following intent. (A) is open generation, (B) ignores intent, and (D) brings back navigation. *Domain 8, Tools and MCP (8.3 Capability Mechanism Selection). Read:* [20.10 Should the AI design the screen?](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/screens-the-ai-designs/)
+
+**2. D.** The company comes from the verified token, never from what the widget sends. (A) trusts the widget, (C) asks the model to authorise, and (B) is false. *Domain 7, Security and Safety (7.2 Deterministic Guardrails and Least Privilege). Read:* [20.4 Who does a click act as?](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/who-a-click-acts-as/)
+
+**3. A.** Text you didn't write is rendered as text. (B) fixes the wrong layer and changes stored data, (C) removes useful information, and (D) is a filter that misses other ways to run code, such as event attributes. *Domain 7, Security and Safety (7.1 Prompt Injection and Jailbreak Defense). Read:* [20.7 What if the data holds page code?](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/untrusted-text-on-the-screen/)
+
+**4. D.** Evaluate in each client and fix what the evidence shows. (A) rewrites everything before knowing which tools fail, (B) swaps the standard API for a client-only one, and (C) stuffs guidance into results instead of measuring and fixing descriptions. *Domain 4, Eval, Testing, and Debugging (4.1 Evaluation Design). Read:* [20.15 How do the pieces fit together?](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/how-the-pieces-fit/)
+
+**5. C.** Hidden or shown, the server decides who may act. (A) trusts the UI, (B) is the wrong mechanism, and (D) doesn't add a check. *Domain 7, Security and Safety (7.2 Deterministic Guardrails and Least Privilege). Read:* [20.5 Does hiding a tool protect it?](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/hidden-is-not-protected/)
+
+**6. B.** Feed each widget from the store that holds that piece. (A) misses the draft, (C) reads a queue that isn't a queryable record and a KV copy that can be stale, and (D) makes a second copy of the draft that can drift from the Durable Object. *Domain 1, Agents and Workflows (1.1 Architecture and Runtime Selection). Read:* [20.15 How do the pieces fit together?](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/how-the-pieces-fit/)
+
+**7. A.** Send what the screen needs. (B) spreads the same orders over several calls, (C) loses interactivity and theming, and (D) trims each order but still sends every one when the chart needs only totals. *Domain 6, Prompt and Context Engineering (6.1 Context Management for Long-Running Sessions). Read:* [20.8 What does the model know about the screen?](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/what-the-model-knows-about-the-screen/)
+
+**8. B.** An `@path` line in `CLAUDE.md` imports that file, so the rules in `AGENTS.md` load at the start of every session. (A) confuses it with subagents, (C) understates it, and (D) is a job for permission rules, not imports. *Domain 3, Claude Code (3.2 Claude Code Customization and Extension). Read:* [12.4 Rules the agent reads](https://agentfactory.panaversity.org/building-ai-workers/agentic-coding/rules-the-agent-reads/)
+
+**9. D.** The model sees the tool result and what the app explicitly shares, not the screen itself. (A) and (C) overstate it, and (B) understates it. *Domain 2, Applications and Integration (2.2 Application Boundary and Surface Behavior). Read:* [20.8 What does the model know about the screen?](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/what-the-model-knows-about-the-screen/)
+
+**10. A.** Claude Code accepts images, and a plan checks its reading before code is written. (B) adds a step and may not be reachable, (C) shows the design only after the code is written, and (D) gives the image but skips the plan that catches a misreading. *Domain 3, Claude Code (3.1 Claude Code Operation). Read:* [12.3 Permissions, and plan before you act](https://agentfactory.panaversity.org/building-ai-workers/agentic-coding/permissions-and-plan/)
+
+</details>
 
 ## Submission checklist
 
@@ -122,9 +223,12 @@ Submit through your **fork**, following [SUBMITTING.md](../SUBMITTING.md). ⛔ D
 - [ ] The server is deployed to your own Cloudflare account and the `/mcp` URL works
 - [ ] Tenant isolation: every dashboard intent and widget is scoped to the caller's company
 - [ ] It works in claude.ai or Claude Desktop
-- [ ] It works in ChatGPT (developer mode)
+- [ ] It works in ChatGPT (custom MCP server)
+- [ ] Screenshots are committed in this step's folder as `claude.png` and `chatgpt.png` (add more files if you need them, and crop out anything private), showing two different intents producing two different dashboard widgets in **Claude** and **ChatGPT**
+- [ ] NOTES.md starts with this step's live `/mcp` URL
+- [ ] **[Reflection](../docs/take-charge-of-your-own-learning.md#after-each-step-reflect):** `NOTES.md` ends with three lines in your own words: what you learned, what was hard and how you got past it, and what you will learn next on your own
 - [ ] Tagged `step-19-done` and pushed (in GitHub Desktop: **History**, right-click the commit, **Create Tag…**, then **Push origin**)
-- [ ] Submitted in the form: fork URL, tag `step-19-done`, live server URL, and screenshots of two different intents producing two different dashboard widgets in **Claude** and **ChatGPT**
+- [ ] Submitted once through the [form](https://forms.gle/u1m8F7UjDJxk3J9M6), or your response there updated: fork URL, the last step you completed and its live server URL (see [SUBMITTING.md](../SUBMITTING.md#8-submit-your-work))
 
 ## References
 

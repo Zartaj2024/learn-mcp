@@ -1,7 +1,5 @@
 # Step 13: Durable Jobs with Cloudflare Workflows
 
-> 🚧 **Under development.** This step is being written. The plan below shows what it will cover, and the code and instructions are coming soon.
-
 Some jobs take minutes, run in several stages, wait for a person, or must survive a crash. Your MCP server handles them with Cloudflare Workflows: the Workflow is defined and bound inside the same Worker that serves `/mcp`, and runs each job as a series of durable steps: each finished step is saved, a failed step is retried, and the job picks up where it left off. An MCP tool starts the job and returns a run ID straight away, and a second tool lets the model check on it. This uses plain tools, so it works in Claude and ChatGPT today, and step 14 puts the standard MCP Tasks extension on top of it.
 
 > 🏬 **Stockroom's ask:** Year-end sales reports take minutes to build and wait for a manager's approval before they are published. Stockroom wants these jobs to survive crashes and let the model check on them.
@@ -12,10 +10,10 @@ This bootcamp is the hands-on companion to [The AI Agent Factory](https://agentf
 
 > **Note:** Chapters 12 to 20 of the book, which this bootcamp follows, don't cover durable execution or Cloudflare Workflows. The lessons below give the ideas this step relies on, and the [Cloudflare Workflows docs](https://developers.cloudflare.com/workflows/) teach the feature itself.
 
-- [17.4 Stateless servers](https://agentfactory.panaversity.org/building-ai-workers/connectors-and-mcp/stateless-servers/). Why a job's progress can't live in the Worker's memory.
+- [17.4 What if a different copy answers the next call?](https://agentfactory.panaversity.org/building-ai-workers/connectors-and-mcp/stateless-servers/). Why a job's progress can't live in the Worker's memory.
 - [14.8 Async and await](https://agentfactory.panaversity.org/building-ai-workers/structuring-programs/async-and-await/). Waiting on long work in TypeScript.
-- [20.15 Machines with no person](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/machines-with-no-person/). Long work that a client checks on later, which this step builds by hand and step 14 makes standard.
-- *Optional:* [17.3 Errors that say what to do next](https://agentfactory.panaversity.org/building-ai-workers/connectors-and-mcp/errors-that-say-what-to-do-next/). Reporting a failed run so the model knows what to do.
+- [20.14 How does a program sign in with no person?](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/machines-with-no-person/). Long work that a client checks on later, which this step builds by hand and step 14 makes standard.
+- *Optional:* [17.3 What should a tool say when it fails?](https://agentfactory.panaversity.org/building-ai-workers/connectors-and-mcp/errors-that-say-what-to-do-next/). Reporting a failed run so the model knows what to do.
 
 **Official docs.** Keep these open while you build:
 
@@ -33,6 +31,8 @@ Real client work includes jobs that don't fit in one request: a year-end report,
 - **Why an MCP server uses it.** Some client jobs are multi-stage and slow, or wait for a person: a year-end report, an approval. A tool starts a Workflow and returns a run ID, and the model checks its status with another tool, so long jobs fit the request-and-reply shape of MCP.
 - **What it solves.** Jobs that restart from scratch after a failure, approvals with nowhere to wait, and progress nobody can see.
 - **Alternatives.** Chaining queue messages or building a state machine on Durable Object alarms by hand, or other engines such as Temporal and Inngest. This bootcamp standardizes on Workflows because they run inside the same Worker.
+
+**In the Agent Factory Stack.** Workflows are one of the Cloudflare services the stack adds only when a step needs them, and the guide is honest about the lock-in they bring. See [The honest trade-off: lock-in](../docs/agent-factory-stack.md#the-honest-trade-off-lock-in) in the stack guide.
 
 ## What you will learn
 
@@ -57,7 +57,7 @@ A `generate_sales_report` Workflow that reads a year of Neon sales data in pages
 - **Sleeping and waiting (`step.sleep`, `step.waitForEvent`)**: A paused instance uses no CPU while it waits for a time or an outside event.
 - **Workflow, Queue or Durable Object**: A Workflow is one job with ordered steps, waits and a status to check. A Queue (step 12) is many independent pieces of work. A Durable Object (step 11) is small per-user state that must always be consistent.
 
-## Planned outline
+## Outline
 
 1. Why long jobs don't fit in a tool call
 2. Durable execution and the Workflows model
@@ -75,14 +75,14 @@ A `generate_sales_report` Workflow that reads a year of Neon sales data in pages
 
 ## Build it with Claude Code
 
-Every step is built with **Claude in a thread of your bootcamp's Claude project**, working on your local clone (see [How we work](../README.md#how-we-work-local-first-human-in-the-loop)). Follow the instructions in order and paste each prompt into the thread. Read what Claude proposes before you approve it, because understanding the code is the point. Claude never commits or pushes: you review the changes, then commit and push them in GitHub Desktop. The prompts use Anthropic's `build-mcp-server` and `build-mcp-app` skills (see [Built-in skills](../README.md#built-in-skills)).
+> 🧭 **Work with the [Panaversity AI Method](../docs/panaversity-ai-method.md).** Read Stockroom's ask and the submission checklist first, paste the prompts below as your brief, then improve, check and commit with the [end-of-step prompt](../docs/panaversity-ai-method.md#a-prompt-for-the-end-of-each-step).
 
-> These prompts are a draft and will be refined as the step is developed.
+Every step is built with **Claude in a thread of your bootcamp's Claude project**, working on your local clone (see [How we work](../README.md#how-we-work-local-first-human-in-the-loop)). Follow the instructions in order and paste each prompt into the thread. Read what Claude proposes before you approve it, because understanding the code is the point. Claude never commits or pushes: you review the changes, then commit and push them in GitHub Desktop. The prompts use Anthropic's `build-mcp-server` and `build-mcp-app` skills (see [Built-in skills](../README.md#built-in-skills)).
 
 **1. Start a new thread for this step in your bootcamp's Claude project, then copy your step 12 code into `step-13-cloudflare-workflows/`.**
 
 ```text
-Copy my step-12 code into step-13-cloudflare-workflows/ so I can build on it. Copy only the source and config files: skip README.md (this folder already has the bootcamp's README, which must not change), NOTES.md, node_modules/, .wrangler/, dist/ and .dev.vars. Then rename the Worker in the wrangler config to learn-mcp-step-13 so it deploys alongside my earlier steps instead of replacing them, run npm install, and confirm the project still builds. Then create a Neon branch named step-13 from my step-12 branch and point this step's database settings (the connection string in .dev.vars and as a secret, and Hyperdrive once the server uses it) at the new branch, so my earlier steps keep working while they are graded.
+Copy my step-12 code into step-13-cloudflare-workflows/ and set it up as a new step by following "Copying a step" in AGENTS.md, so it deploys as learn-mcp-step-13 with its own resources and my earlier steps keep working while they are graded. Before you create anything, list what you will copy, rename and create, and tell me anything I have to do by hand.
 ```
 
 **2. Switch to plan mode and plan the Workflow.**
@@ -106,7 +106,7 @@ Add start_sales_report, which creates a Workflow instance for the signed-in user
 **5. Wait for approval.**
 
 ```text
-Add a final publish step that waits for an approval event with step.waitForEvent and a sensible timeout. Add an approve_report tool that sends that event to the user's run. Explain what happens to the instance while it waits.
+Add a final publish step that waits for an approval event with step.waitForEvent and a sensible timeout. Add an approve_report tool that sends that event to the user's run, and only for an admin of the company (the role from step 4). Right before publishing, re-check in the database that the approver is still an admin of that company and the run's starter is still a member; if either has lost the right, end the run as refused with a clear reason. Explain what happens to the instance while it waits.
 ```
 
 **6. Deploy and test.**
@@ -118,7 +118,108 @@ Deploy, then give me prompts to try in Claude and ChatGPT that start a report, c
 ## Testing targets
 
 - claude.ai and Claude Desktop (primary)
-- ChatGPT (developer mode)
+- ChatGPT (custom MCP server)
+
+## Practice questions
+
+> 📝 **Practice in the CCDV-F 1.1 style.** Ten scenario questions, written like the exam's: each has four options and one right answer. Answer them on your own, without AI and without your code open, in about two minutes each. Write your answers on one line in this step's `NOTES.md` (for example `Practice: 1 B, 2 D, 3 A, …`) before you open the answers, then mark them. They were written for this bootcamp, so they are not the exam's own questions, and they aren't graded: they add nothing to this step's submission checklist. If you miss one, read the book section its answer names. [Step 22](../step-22-know-the-exam/) brings your scores together by exam domain.
+
+**1.** A Workflow's first step reads a year of sales in pages, and the second step saves a report. The Worker is redeployed between the two steps. What happens when the run resumes? *Choose one.*
+
+- **A.** The run starts again from the first step, because a redeploy clears every saved result
+- **B.** The run fails, because a Workflow can't continue across two versions of the same Worker
+- **C.** The finished first step is not run again; its saved result is used and the second step runs
+- **D.** The run waits until an operator restarts it by hand from the Cloudflare dashboard
+
+**2.** Code outside any `step.do` in a Workflow sends an email to the manager. The manager gets the same email several times. Why? *Choose one.*
+
+- **A.** The email provider retries on its side, so each send is delivered more than once
+- **B.** Code outside steps can run again on replay; put the send inside a named step
+- **C.** Workflows run every line once per region, and the account has three regions enabled
+- **D.** The manager's address appears in the params twice, so the loop sends to it twice
+
+**3.** `start_sales_report` waits for the whole Workflow to finish before returning, and the tool call times out. What should it do instead? *Choose one.*
+
+- **A.** Start the Workflow instance and return its run ID straight away, for a status tool to check
+- **B.** Raise the client's tool call timeout to ten minutes, so the Workflow has time to finish
+- **C.** Stream partial results back as progress notifications, which keeps the tool call open until done
+- **D.** Start the Workflow, return at once, and push the finished report to the chat later as a notification
+
+**4.** The report's final "publish" step must wait for a manager's approval, which may take two days. What should the Workflow use? *Choose one.*
+
+- **A.** A Durable Object alarm that checks Neon for approval and resumes the Workflow
+- **B.** `step.sleep` for two days, then read the approval from Neon and publish if found
+- **C.** A separate Queue message that the manager's approval tool sends to the Workflow
+- **D.** `step.waitForEvent`, which the `approve_report` tool satisfies by sending the event
+
+**5.** A step that writes the report to Neon fails halfway and is retried. The report table now has two partial copies. What should the step be? *Choose one.*
+
+- **A.** Longer, so that it does everything in one step and is never interrupted halfway
+- **B.** Idempotent, for example an upsert keyed by the run ID, so a retry gives the same result
+- **C.** Moved out of the Workflow into the status tool, which writes the report when it is read
+- **D.** Marked as not retryable, so a failure stops the run and leaves the rows as they are
+
+**6.** `get_report_status` takes a run ID and returns the report. A user from another company passes a run ID they guessed and gets the report. What was missing? *Choose one.*
+
+- **A.** A longer run ID, so that guessing one becomes practically impossible
+- **B.** A check that the run's tenant matches the caller's company
+- **C.** An annotation that marks the status tool as read-only for the host
+- **D.** Encryption of the report in the Workflow's saved results
+
+**7.** Developers keep typing the same eight-line prompt to copy a step, changing only the step number each time. What is the best way to reuse it in Claude Code? *Choose one.*
+
+- **A.** A command or skill in the repo's `.claude/` folder, taking the step number
+- **B.** Put the whole prompt in `CLAUDE.md`, so the agent runs it at the start of each session
+- **C.** A `SessionStart` hook that asks which step to copy whenever a session opens
+- **D.** A saved prompt in the team wiki, which each developer pastes in and edits
+
+**8.** A learner is about to have Claude in the Code tab add a Workflow with five ordered steps across several files. They want to read and agree on the approach before any source file changes. What should they do? *Choose one.*
+
+- **A.** Choose Accept edits, then read each change in the diff view after it has landed
+- **B.** Ask Claude to describe its approach, then switch to Bypass permissions to save time
+- **C.** Choose Plan mode, review the plan Claude proposes, then switch to a mode that edits
+- **D.** Turn on Worktree, so the edits wait on their own branch until the learner reads them
+
+**9.** A status tool returns the Workflow's entire saved state, including every page of raw sales data. Answers get slow. What should it return? *Choose one.*
+
+- **A.** The saved state, paged into chunks of 100 rows with a cursor for more
+- **B.** The last 50 log lines from the run, so the model can see how far it got
+- **C.** The full saved state, with long field names shortened to save tokens
+- **D.** The run's status, the current step, and the finished report when it is done
+
+**10.** A run fails at step three with "Neon timeout" and stops after its retries. Which tool response helps the model most? *Choose one.*
+
+- **A.** "failed", so the model knows the job is over and can tell the user to try again later
+- **B.** The full stack trace, so the model can work out the cause and explain it to the user
+- **C.** The failed step, a plain reason, and what to do next, such as starting a new run
+- **D.** Nothing, because a failed run should be hidden from users until an engineer fixes it
+
+### Answers
+
+<details>
+<summary>Open the answers only after you have answered all ten</summary>
+
+**1. C.** Durable execution saves each finished step's result, so a resumed run skips it. (A) and (B) describe a job with no durability, and (D) invents a manual step. *Domain 1, Agents and Workflows (1.1 Architecture and Runtime Selection). Read:* [17.4 What if a different copy answers the next call?](https://agentfactory.panaversity.org/building-ai-workers/connectors-and-mcp/stateless-servers/)
+
+**2. B.** Only a step's result is saved; code outside steps may run again when the run resumes. (A), (C) and (D) invent causes. *Domain 1, Agents and Workflows (1.3 Agent Pattern Diagnosis). Read:* [17.4 What if a different copy answers the next call?](https://agentfactory.panaversity.org/building-ai-workers/connectors-and-mcp/stateless-servers/)
+
+**3. A.** A tool starts long work and returns a handle the model can check. (B) still holds one call open for the whole job, and the server doesn't control the client's timeout, (C) keeps long work in one call, and (D) assumes a stateless server can push into the chat later, leaving the model with no handle. *Domain 8, Tools and MCP (8.1 Tool Design and Response Shaping). Read:* [20.14 How does a program sign in with no person?](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/machines-with-no-person/)
+
+**4. D.** Waiting for an outside event is what `step.waitForEvent` does, using no CPU while paused. (A) polls from a second system, (B) waits the full two days even when approval comes early and misses a late one, and (C) adds a second system for no gain. *Domain 1, Agents and Workflows (1.1 Architecture and Runtime Selection). Read:* [20.14 How does a program sign in with no person?](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/machines-with-no-person/)
+
+**5. B.** Steps are retried, so each must give the same result if it runs twice. (A) doesn't stop retries, (C) mixes reading with writing, and (D) leaves partial data. *Domain 2, Applications and Integration (2.4 Integration Resilience). Read:* [19.6 How do you change tables that are in use?](https://agentfactory.panaversity.org/building-ai-workers/business-data-and-retrieval/changing-the-tables-safely/)
+
+**6. B.** Every lookup checks ownership against the caller's company. (A) relies on secrecy, (C) is about side effects, and (D) doesn't stop the server from decrypting it for the wrong caller. *Domain 7, Security and Safety (7.2 Deterministic Guardrails and Least Privilege). Read:* [18.12 What can still leak after the token is checked?](https://agentfactory.panaversity.org/building-ai-workers/securing-connectors/what-else-carries-the-company/)
+
+**7. A.** A shared, parameterised command or skill makes a repeated procedure one step. (D) still means pasting and editing by hand every time, (B) runs it when nobody asked, and (C) fires on every session instead of when someone wants a copy. *Domain 3, Claude Code (3.2 Claude Code Customization and Extension). Read:* [16.4 Who starts a skill: you or the agent](https://agentfactory.panaversity.org/building-ai-workers/skills-and-plugins/commands-and-who-may-start-them/)
+
+**8. C.** Plan mode explores the code and proposes a plan without editing source files, so the approach is agreed first. (A) reviews after the change, (B) removes the checks it was meant to give, and (D) still edits files, only on another branch. *These app details were checked against Anthropic's docs in December 2026, and the app's names may change.* *Domain 3, Claude Code (3.1 Claude Code Operation). Read:* [12.3 Permissions, and plan before you act](https://agentfactory.panaversity.org/building-ai-workers/agentic-coding/permissions-and-plan/)
+
+**9. D.** Shape the result to what the model needs. (A) still feeds raw data to the model a page at a time, (B) gives noisy logs instead of a status and result, and (C) trims a little text while every page of raw data still comes back. *Domain 8, Tools and MCP (8.1 Tool Design and Response Shaping). Read:* [17.2 How does the model pick the right tool?](https://agentfactory.panaversity.org/building-ai-workers/connectors-and-mcp/a-tool-is-its-description/)
+
+**10. C.** A useful failure says where, why and what next. (A) is too thin, (B) leaks internals, and (D) hides it. *Domain 2, Applications and Integration (2.4 Integration Resilience). Read:* [17.3 What should a tool say when it fails?](https://agentfactory.panaversity.org/building-ai-workers/connectors-and-mcp/errors-that-say-what-to-do-next/)
+
+</details>
 
 ## Submission checklist
 
@@ -129,10 +230,14 @@ Submit through your **fork**, following [SUBMITTING.md](../SUBMITTING.md). ⛔ D
 - [ ] No secrets are committed (`.dev.vars.example` only)
 - [ ] The server is deployed to your own Cloudflare account and the `/mcp` URL works
 - [ ] Tenant isolation: every Workflow run carries the tenant envelope, and status and approval tools refuse another company's runs
+- [ ] Authority at run time: a test demotes the approver between approval and publish, and the report is not published
 - [ ] It works in claude.ai or Claude Desktop
-- [ ] It works in ChatGPT (developer mode)
+- [ ] It works in ChatGPT (custom MCP server)
+- [ ] Screenshots are committed in this step's folder as `claude.png` and `chatgpt.png` (add more files if you need them, and crop out anything private), showing a report being started, checked until it finishes, and approved in **Claude** and **ChatGPT**
+- [ ] NOTES.md starts with this step's live `/mcp` URL
+- [ ] **[Reflection](../docs/take-charge-of-your-own-learning.md#after-each-step-reflect):** `NOTES.md` ends with three lines in your own words: what you learned, what was hard and how you got past it, and what you will learn next on your own
 - [ ] Tagged `step-13-done` and pushed (in GitHub Desktop: **History**, right-click the commit, **Create Tag…**, then **Push origin**)
-- [ ] Submitted in the form: fork URL, tag `step-13-done`, live server URL, and screenshots of a report being started, checked until it finishes, and approved in **Claude** and **ChatGPT**
+- [ ] Submitted once through the [form](https://forms.gle/u1m8F7UjDJxk3J9M6), or your response there updated: fork URL, the last step you completed and its live server URL (see [SUBMITTING.md](../SUBMITTING.md#8-submit-your-work))
 
 ## References
 

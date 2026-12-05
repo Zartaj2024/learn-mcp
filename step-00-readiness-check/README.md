@@ -1,7 +1,5 @@
 # Step 00: Are You Ready? Readiness Check
 
-> 🚧 **Under development.** This step is being written. The plan below shows what it will cover, and it will be refined as the bootcamp is tested with learners.
-
 Before you build anything, check that you have the seven skills every later step assumes: Git and GitHub, the terminal, reading TypeScript, HTTP and JSON, SQL basics, keeping secrets safe, and working with Claude in a Claude project. This is a self-check, not a module. Each skill has a short test. If you pass a test, skip its reading. If you don't, it sends you to the exact sections of [The AI Agent Factory](https://agentfactory.panaversity.org/) that teach it, and to an outside reference only where the book doesn't cover the topic. Study them, then take the test again. You finish by setting up your fork and recording your results, so even this step ends with something you did, not just something you read.
 
 > 🏬 **Stockroom's ask:** Stockroom, the client you work for in this bootcamp (see [Your client: Stockroom](../README.md#your-client-stockroom)), gives every new engineer a day to set up and prove they can work in its repo before handing over the first ticket. This step is that day.
@@ -61,7 +59,7 @@ You pass if you can find both on your fork's GitHub page: the commit in the comm
 
 **Test.** Open a terminal (Terminal on macOS, PowerShell on Windows) and move into your fork's folder with `cd`. (In GitHub Desktop, **Repository → Open in Terminal**, or **Open in Command Prompt** on Windows, opens one already in that folder, but try `cd` yourself first.) Then:
 
-1. Run `node --version`, `npm --version`, `git --version` and `npx wrangler --version`. Each should print a version number (Claude uses `git` to read your changes, so install Git even though you use GitHub Desktop), and Node.js must be **version 24 or later**. The first time, `npx` asks to download Wrangler (`Ok to proceed? (y)`): that is normal, so answer `y`. If a command fails, read the error and say what is missing.
+1. Run `node --version`, `npm --version`, `git --version` and `npx wrangler --version`. Each should print a version number (Claude uses `git` to read your changes, so install Git even though you use GitHub Desktop), and Node.js must be **the current Node 24 LTS, 24.22.1 or later** (the MCP Inspector refuses to start on older 24.x releases). The first time, `npx` asks to download Wrangler (`Ok to proceed? (y)`): that is normal, so answer `y`. If a command fails, read the error and say what is missing.
 2. Set an environment variable and read it back: `export STOCKROOM_ENV=dev` then `echo $STOCKROOM_ENV` on macOS or Linux, or `$env:STOCKROOM_ENV = "dev"` then `echo $env:STOCKROOM_ENV` in PowerShell. You should see `dev`. Then open a new terminal window and run the `echo` again. Say why it now prints nothing.
 
 **If not, study these book sections, then take the test again:**
@@ -206,7 +204,7 @@ Locally from `.dev.vars` (ignored by git; commit `.dev.vars.example` with placeh
 - [14.7 JSON and REST APIs, "Where does the key go?"](https://agentfactory.panaversity.org/building-ai-workers/structuring-programs/json-and-rest-apis/#where-does-the-key-go). Keys belong in environment variables, never in code or a commit.
 - [Field guide F0, Keys on your computer](https://agentfactory.panaversity.org/building-ai-workers/connectors-and-mcp/field-guide-connectors/#f0-keys-on-your-computer). Keys in files git ignores, out of the chat and out of the agent's sight.
 - [Field guide F1, "The words you will meet"](https://agentfactory.panaversity.org/building-ai-workers/connectors-and-mcp/field-guide-connectors/#the-words-you-will-meet). What `.dev.vars` is.
-- [17.8 Putting a connector online safely, "Where do the secrets live?"](https://agentfactory.panaversity.org/building-ai-workers/connectors-and-mcp/securing-a-remote-server/#where-do-the-secrets-live). Secrets once the server is deployed.
+- [17.8 How do you put a connector online safely?, "Where do the secrets live?"](https://agentfactory.panaversity.org/building-ai-workers/connectors-and-mcp/securing-a-remote-server/#where-do-the-secrets-live). Secrets once the server is deployed.
 - [Field guide F6, "Secrets"](https://agentfactory.panaversity.org/building-ai-workers/connectors-and-mcp/field-guide-connectors/#secrets). Setting a deployed Worker's secrets with Wrangler.
 
 **Outside the book** (it covers making new keys after a leak, in F0 and chapter 18, but not cleaning a key out of a public repo's history): [GitHub: Removing sensitive data from a repository](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository).
@@ -220,6 +218,7 @@ Locally from `.dev.vars` (ignored by git; commit `.dev.vars.example` with placeh
 - your project has your local `learn-mcp` folder, your GitHub fork, and instructions that tell Claude never to commit or push;
 - in a new thread, Claude proposes a plan before acting, and you approve or refuse each command it asks to run;
 - you start the `build-mcp-server` skill yourself (type `/` in the prompt box and pick it, or ask Claude to use it) and ask which deployment model fits a server that Claude and ChatGPT reach over the internet. It should answer (a remote server over HTTP) without editing any files;
+- you ask Claude which permissions, folders and accounts it can use in this thread, and its answer matches your settings (an instruction is not a permission, so you check what it can really reach; see [How we work](../README.md#how-we-work-local-first-human-in-the-loop), item 6);
 - at the end, GitHub Desktop shows no commit that you didn't make yourself.
 
 If projects aren't available on your account yet, take the same test in the **Code** tab of Claude Desktop, with your `learn-mcp` folder open and the same "never commit" rule in your first message.
@@ -250,12 +249,14 @@ Your fork of the bootcamp, cloned locally and added, with your GitHub fork, to a
 
 ## Build it with Claude Code
 
+> 🧭 **The [Panaversity AI Method](../docs/panaversity-ai-method.md).** This step is its step 2: you set up the environment you use for every step that follows.
+
 **1. Fork and clone the repo with GitHub Desktop.** Follow [Set up: fork, clone and sync](../README.md#set-up-fork-clone-and-sync) in the main README. That is the first part of check 1 (Git and GitHub).
 
 **2. Set up your Claude project and start a thread.** Follow [How we work](../README.md#how-we-work-local-first-human-in-the-loop), steps 2 and 3: create a project, add your local `learn-mcp` folder and your GitHub fork, write the project instructions (including "never commit or push"), and add the bootcamp's skills to your Claude account: install Anthropic's `mcp-server-dev` plugin under **Customize → Plugins**, or upload the skills under **Customize → Skills** (step-by-step in [Built-in skills](../README.md#built-in-skills)). Then start a thread and paste this prompt. That is check 7 in practice.
 
 ```text
-I'm starting the CCDV-F Bootcamp. Before we change anything, check my setup: run node --version, npm --version, git --version and npx wrangler --version, and tell me if any of them is missing, or if Node.js is older than version 24. Then tell me which of the bootcamp's skills (build-mcp-server, build-mcp-app, build-mcpb) you can use here and what each one is for, in one sentence each. Don't edit any files yet, and never commit or push.
+I'm starting the CCDV-F Bootcamp. Before we change anything, check my setup: run node --version, npm --version, git --version and npx wrangler --version, and tell me if any of them is missing, or if Node.js is older than 24.22.1. Then tell me which of the bootcamp's skills (build-mcp-server, build-mcp-app, build-mcpb) you can use here and what each one is for, in one sentence each. Don't edit any files yet, and never commit or push.
 ```
 
 > 💡 **Tip: keep your computer awake.** When Claude works in your local folder, it works on your computer, so a long run or a scheduled task stops if the computer goes to sleep. In Claude Desktop, open **Settings → Desktop app** and turn on **Keep computer awake**. Two limits: closing a laptop's lid still puts it to sleep, and cloud sessions don't need this setting. For a job that must keep running with the lid closed, use a cloud session on your GitHub fork instead ([How we work](../README.md#how-we-work-local-first-human-in-the-loop), step 5).
@@ -272,11 +273,12 @@ Create step-00-readiness-check/NOTES.md (leave README.md alone, because it belon
 
 ## Submission checklist
 
-Step 00 isn't graded and has no form entry. Before you start Step 01, make sure that:
+Step 00 isn't graded and needs no screenshots. Before you start Step 01, make sure that:
 
 - [ ] Your fork exists, is cloned with GitHub Desktop, and is added, with your GitHub fork, to a Claude project whose instructions say never to commit or push
 - [ ] `node` (version 24 or later), `npm`, `git` and `npx wrangler` all print a version
 - [ ] You passed all seven checks, or read the lessons for the ones you didn't and passed them on a second try
+- [ ] **[Reflection](../docs/take-charge-of-your-own-learning.md#after-each-step-reflect):** `NOTES.md` ends with three lines in your own words: what you learned, what was hard and how you got past it, and what you will learn next on your own
 - [ ] `step-00-readiness-check/NOTES.md` is committed in GitHub Desktop and pushed to your fork, with the tag `step-00-done`
 
 ## References
