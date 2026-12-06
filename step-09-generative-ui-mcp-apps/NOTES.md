@@ -59,14 +59,14 @@ Tested with the admin test user `govstudent40@gmail.com`:
   - "Show my 5 most recent orders in a table." → **OrdersTable widget rendered** with 5 orders (#1014 Ava Patel, #1013 Omar Farooq, #1012 Cara Singh, #1011 Hina Iqbal, #1010 Gina Roy), shared-company data.
   - "Show total sales by month for 2025 as a chart." → **SalesChart widget rendered** with 12 monthly bars, total 6,634.50 across 12 orders; March strongest at 1,749.00.
   - "Use the show_order_form tool to open the order form." → **OrderForm widget rendered** with customer combobox, product combobox, quantity spinbutton, and "Create order" button. Submitting created an order ("Order created" confirmed).
-- **ChatGPT (custom MCP server):** The server's OAuth protected-resource and authorization-server metadata endpoints return 200, so the server is correctly configured for ChatGPT's custom MCP server flow. Direct UI connection through ChatGPT's settings was attempted but the client's "Add files and more" menu did not open the expected connector flow during this session; connection through ChatGPT remains to be completed.
+- **ChatGPT (custom MCP server):** You installed **Learn MCP Step 09** as a custom MCP server at `https://learn-mcp-step-09.zartajalichanna25.workers.dev/mcp` with OAuth authentication. The server's OAuth protected-resource and authorization-server metadata endpoints return 200, confirming correct configuration. Widget rendering in ChatGPT could not be screenshot because the browser extension was not available during this session — capture `chatgpt.png` manually by testing the orders table, sales chart, and order form widgets in a ChatGPT chat.
 
 The shared company's data is shown above; the enterprise company (Northwind Retail Group) gets different data from the same tools, as proven by the cross-tenant tests.
 
 ## Screenshots
 
 - `claude.png`: the claude.ai conversation with the OrdersTable widget rendering 5 orders, captured with browser chrome and sidebars hidden.
-- `chatgpt.png`: not yet captured — ChatGPT custom MCP server connection remains to be completed.
+- `chatgpt.png`: not yet captured — browser extension was unavailable during this session. Capture manually by testing the three widgets in ChatGPT after installing the plugin.
 
 Both screenshots are cropped to exclude private chat lists and account details.
 
