@@ -1,0 +1,286 @@
+import { McpServer } from "@modelcontextprotocol/server";
+import { z } from "zod";
+import { registerCompanyTools } from "./companies";
+import type { Db } from "./db";
+import type { MembershipDirectory } from "./directory";
+import type { Embedder } from "./embeddings";
+import { registerProductionTools } from "./orders";
+import { registerRetrievalTools } from "./retrieval";
+import { registerSalesTools } from "./sales";
+import { registerSkills } from "./skills";
+import type { SettingsCache } from "./settings-cache";
+import type { TenantContext } from "./types";
+import { registerWidgetResources } from "./widgets";
+import { registerImportTools } from "./imports";
+import {
+  addToDraftSchema,
+  clearDraftSchema,
+  submitDraftSchema,
+  viewDraftSchema,
+  getUserState,
+} from "./durable-objects";
+
+/** The services the tools need, built once per request from the Worker's env. */
+export interface CompanyDependencies {
+  directory: MembershipDirectory;
+  cache: SettingsCache;
+  /** bge-m3 in production, a deterministic stand-in in tests. */
+  embedder: Embedder;
+  /** Durable Object namespace for per-user state. */
+  userState?: DurableObjectNamespace;
+  /** Cloudflare Queue producer for background order imports. */
+  orderImports?: Queue;
+  /** D1 auth DB for permission re-checks. */
+  authDb?: D1Database;
+}
+
+/**
+ * Build a fresh MCP server for one request. The tenant context and database
+ * client come from the request, so no tenant data is kept in Worker memory.
+ * Tool code receives only the tenant-aware client; it never learns whether the
+ * company is on the shared or a dedicated database.
+ */
+export function createServer(
+  tenant: TenantContext | null,
+  db: Db,
+  dependencies: CompanyDependencies,
+): McpServer {
+  const server = new McpServer(
+    {
+      name: "learn-mcp-step-12",
+      version: "1.0.0",
+    },
+    {
+      instructions:
+        "Signed-in users use Stockroom's multi-tenant sales database through fixed, parameterized tools. The company, user and role come only from the verified OAuth token and are re-checked on every request. Shared companies use shared tables with row-level security; an enterprise company uses its own database behind the same tools. Policy and product searches run by meaning with pgvector inside that company's own rows, always return a document and line (or a product and its description) so answers can be cited, and abstain when nothing is close enough instead of guessing. list_orders, get_sales_summary and show_order_form also return interactive MCP Apps widgets (an orders table, a sales chart and an order form) built once with the standard @modelcontextprotocol/ext-apps APIs, so the same screen works in Claude and ChatGPT; every tool the widget calls is the same tenant-scoped tool the model uses. list_skills and call_skill provide Skills over MCP: reusable procedures (shared and per-company) that the model can discover and invoke. No tool accepts a company or user ID, and no tool can switch the company a token speaks for.",
+    },
+  );
+
+  registerSalesTools(server, tenant, db);
+  registerProductionTools(server, tenant, db);
+  registerWidgetResources(server);
+  registerCompanyTools(
+    server,
+    tenant,
+    db,
+    dependencies.directory,
+    dependencies.cache,
+  );
+  registerRetrievalTools(server, tenant, db, dependencies.embedder);
+  registerSkills(server, tenant);
+  registerDraftTools(server, tenant, dependencies.userState);
+  registerImportTools(server, tenant, db, {
+    orderImports: dependencies.orderImports,
+    authDb: dependencies.authDb,
+  });
+  return server;
+}
+
+/**
+ * Register draft-order and rate-limit tools that use the per-user Durable
+ * Object. The object is named from the verified company and user IDs, never
+ * from tool input, so users can never reach another user's draft or rate limit.
+ */
+function registerDraftTools(
+  server: McpServer,
+  tenant: TenantContext | null,
+  userState: DurableObjectNamespace | undefined,
+): void {
+  const userObject = tenant && userState
+    ? getUserState(userState, tenant.orgId, tenant.userId)
+    : null;
+
+  server.registerTool(
+    "view_draft",
+    {
+      title: "View draft order",
+      description:
+        "Show the contents of the signed-in user's draft order. Use when the user asks to see what's in their draft before submitting.",
+      inputSchema: viewDraftSchema,
+      outputSchema: z.object({
+        draft: z.object({
+          lines: z.array(
+            z.object({ productId: z.string(), quantity: z.number() }),
+          ),
+          updatedAt: z.number().nullable(),
+        }),
+      }),
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    async () => {
+      if (tenant === null || !userObject) {
+        return {
+          content: [{ type: "text", text: "Sign in before viewing your draft." }],
+          isError: true,
+        };
+      }
+      const stub = userObject;
+      const res = await stub.fetch("https://durable-object/draft", {
+        method: "GET",
+      });
+      const data = (await res.json()) as {
+        draft: { lines: Array<{ productId: string; quantity: number }>; updatedAt: number } | null;
+        updatedAt: number | null;
+      };
+      return {
+        content: [
+          {
+            type: "text",
+            text: data.draft
+              ? `Draft order: ${data.draft.lines.length} line(s), updated ${new Date(data.draft.updatedAt).toLocaleString()}.`
+              : "Your draft order is empty.",
+          },
+        ],
+        structuredContent: data,
+      };
+    },
+  );
+
+  server.registerTool(
+    "add_to_draft",
+    {
+      title: "Add to draft order",
+      description:
+        "Add a product to the signed-in user's draft order. Use when the user wants to add a product to their draft before submitting. Each call adds one line to the draft.",
+      inputSchema: addToDraftSchema,
+      outputSchema: z.object({
+        draft: z.object({
+          lines: z.array(
+            z.object({ productId: z.string(), quantity: z.number() }),
+          ),
+          updatedAt: z.number(),
+        }),
+      }),
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
+    },
+    async (input) => {
+      if (tenant === null || !userObject) {
+        return {
+          content: [{ type: "text", text: "Sign in before adding to your draft." }],
+          isError: true,
+        };
+      }
+      const stub = userObject;
+      const res = await stub.fetch("https://durable-object/draft", {
+        method: "POST",
+        body: JSON.stringify(input),
+      });
+      if (res.status === 429) {
+        const data = (await res.json()) as { message?: string };
+        return {
+          content: [{ type: "text", text: data.message || "Rate limit exceeded." }],
+          isError: true,
+        };
+      }
+      const data = (await res.json()) as {
+        draft: { lines: Array<{ productId: string; quantity: number }>; updatedAt: number };
+      };
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Added to draft. Your draft now has ${data.draft.lines.length} line(s).`,
+          },
+        ],
+        structuredContent: data,
+      };
+    },
+  );
+
+  server.registerTool(
+    "clear_draft",
+    {
+      title: "Clear draft order",
+      description:
+        "Clear the signed-in user's draft order. Use when the user wants to start over or cancel their draft.",
+      inputSchema: clearDraftSchema,
+      outputSchema: z.object({
+        cleared: z.boolean(),
+      }),
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    async () => {
+      if (tenant === null || !userObject) {
+        return {
+          content: [{ type: "text", text: "Sign in before clearing your draft." }],
+          isError: true,
+        };
+      }
+      const stub = userObject;
+      await stub.fetch("https://durable-object/draft", {
+        method: "DELETE",
+      });
+      return {
+        content: [{ type: "text", text: "Draft order cleared." }],
+        structuredContent: { cleared: true },
+      };
+    },
+  );
+
+  server.registerTool(
+    "submit_draft",
+    {
+      title: "Submit draft order",
+      description:
+        "Submit the signed-in user's draft order. Validates the draft and creates the order in Neon. Use only when the user is ready to place their order.",
+      inputSchema: submitDraftSchema,
+      outputSchema: z.object({
+        submitted: z.boolean(),
+        message: z.string(),
+      }),
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
+    },
+    async () => {
+      if (tenant === null || !userObject) {
+        return {
+          content: [{ type: "text", text: "Sign in before submitting your draft." }],
+          isError: true,
+        };
+      }
+      const stub = userObject;
+      const res = await stub.fetch("https://durable-object/submit", {
+        method: "POST",
+      });
+      if (res.status === 429) {
+        const data = (await res.json()) as { message?: string };
+        return {
+          content: [{ type: "text", text: data.message || "Rate limit exceeded." }],
+          isError: true,
+        };
+      }
+      const data = (await res.json()) as { message?: string };
+      return {
+        content: [
+          {
+            type: "text",
+            text: data.message || "Draft submitted successfully.",
+          },
+        ],
+        structuredContent: data,
+      };
+    },
+  );
+}
+
+
+
