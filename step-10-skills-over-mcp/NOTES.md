@@ -60,13 +60,20 @@ Tested prompts:
 - "Open the order form so I can create a new order." → **OrderForm widget rendered** with 9 customers and 8 products.
 - "Calculate a 15% discount on a $500 order for a premium customer." → **calculate_discount skill** returned correct result ($75.00 discount, $425.00 final).
 
-**ChatGPT (custom MCP server):** Not yet connected. The server's OAuth protected-resource and authorization-server metadata endpoints return 200, confirming correct configuration. The "Add custom MCP server" option was not accessible in ChatGPT's plugins UI during this session. To add: go to `chatgpt.com/plugins`, click "Add" → "Add custom MCP server", enter server URL `https://learn-mcp-step-10.zartajalichanna25.workers.dev/mcp`, choose OAuth authentication, accept the risk warning, and create as a plugin.
+**ChatGPT (custom MCP server):** Verified working. Connected **Learn MCP Step 10** as a custom MCP server at `https://learn-mcp-step-10.zartajalichanna25.workers.dev/mcp` with OAuth authentication.
+
+Tested prompts:
+- "Show my 5 most recent orders in a table." → **OrdersTable widget rendered** (order ID, date, customer, items/lines, total; shared-company data; 5 orders #1014–#1010; loading more orders supported).
+- "What skills are available to me?" → **list_skills** returned `calculate_discount` (Shared) and `get_company_settings` (Company-specific); **call_skill** invocation confirmed.
+- "Calculate a 15% discount on a $500 order for a premium customer." → **calculate_discount** skill returned $75.00 discount, $425.00 final ($500 − $75).
+
+Removed Learn MCP Steps 07–10 placeholder connectors to clean up ChatGPT Plugins; re-added Step 10.
 
 ## Screenshots
 
 - `claude.png`: the claude.ai conversation with OrdersTable widget rendering 5 orders.
 - `claude-chart.png`: the claude.ai conversation with SalesChart widget rendering monthly revenue chart.
-- `chatgpt.png`: not yet captured — ChatGPT custom MCP server connection remains to be completed.
+- `chatgpt.png`: the ChatGPT conversation with OrdersTable widget rendering 5 orders (existing capture) or verified widget + skill results; `chatgpt-skills.png`/`chatgpt-chart.png` may be added.
 
 ## Project defence
 
