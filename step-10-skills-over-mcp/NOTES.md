@@ -52,14 +52,21 @@ Skills show only the signed-in company's data, and every skill re-checks the cal
 
 ## Clients
 
-**claude.ai:** Not yet tested — the browser extension was unavailable during this session. The server is correctly configured (OAuth metadata endpoints return 200), so adding **Learn MCP Step 10** as a custom connector at the step 10 `/mcp` URL should work. Note: claude.ai's free plan allows only 1 custom connector, so Step 10's connector would replace Step 9's.
+**claude.ai:** Verified working. Connected **Learn MCP Step 10** as a custom connector at `https://learn-mcp-step-10.zartajalichanna25.workers.dev/mcp` with OAuth authentication.
 
-**ChatGPT (custom MCP server):** Not yet tested — the browser extension was unavailable during this session. The server's OAuth protected-resource and authorization-server metadata endpoints return 200, so the server is correctly configured for ChatGPT's custom MCP server flow. To add: go to `chatgpt.com/plugins`, click "Add" → "Add custom MCP server", enter the server URL `https://learn-mcp-step-10.zartajalichanna25.workers.dev/mcp`, choose OAuth authentication, accept the risk warning, and create as a plugin.
+Tested prompts:
+- "Show my 5 most recent orders in a table." → **OrdersTable widget rendered** with 5 orders (#1014 through #1010), shared-company data.
+- "Show total sales by month for 2025 as a chart." → **SalesChart widget rendered** with 12 monthly bars, total 6,634.50 across 12 orders; March strongest at 1,749.00.
+- "Open the order form so I can create a new order." → **OrderForm widget rendered** with 9 customers and 8 products.
+- "Calculate a 15% discount on a $500 order for a premium customer." → **calculate_discount skill** returned correct result ($75.00 discount, $425.00 final).
+
+**ChatGPT (custom MCP server):** Not yet connected. The server's OAuth protected-resource and authorization-server metadata endpoints return 200, confirming correct configuration. The "Add custom MCP server" option was not accessible in ChatGPT's plugins UI during this session. To add: go to `chatgpt.com/plugins`, click "Add" → "Add custom MCP server", enter server URL `https://learn-mcp-step-10.zartajalichanna25.workers.dev/mcp`, choose OAuth authentication, accept the risk warning, and create as a plugin.
 
 ## Screenshots
 
-- `claude.png`: not yet captured — browser extension unavailable.
-- `chatgpt.png`: not yet captured — browser extension unavailable.
+- `claude.png`: the claude.ai conversation with OrdersTable widget rendering 5 orders.
+- `claude-chart.png`: the claude.ai conversation with SalesChart widget rendering monthly revenue chart.
+- `chatgpt.png`: not yet captured — ChatGPT custom MCP server connection remains to be completed.
 
 ## Project defence
 
@@ -68,6 +75,6 @@ tool end to end, one tenant-isolation decision, and one change made. -->
 
 ## Reflection
 
-- **What I learned:** how Skills over MCP works — skills are reusable procedures discovered through `list_skills` and invoked through `call_skill`, with tenant isolation enforced per skill call just like every other tool.
-- **What was hard:** setting up new infrastructure (D1, KV, Neon branches, Hyperdrive configs) for step 10 while keeping step 9 live; the browser extension was unavailable so client verification couldn't be completed.
+- **What I learned:** how Skills over MCP works — skills are reusable procedures discovered through `list_skills` and invoked through `call_skill`, with tenant isolation enforced per skill call just like every other tool. Also learned how MCP Apps widgets (OrdersTable, SalesChart, OrderForm) render inside Claude and ChatGPT chat.
+- **What was hard:** setting up new infrastructure (D1, KV, Neon branches, Hyperdrive configs) for step 10 while keeping step 9 live; connecting Step 10 to ChatGPT's custom MCP server — the "Add custom MCP server" option wasn't accessible in ChatGPT's plugins UI.
 - **What I will learn next:** how step 11 (Durable Objects) adds per-user state on top of the skills and generative UI foundation.
