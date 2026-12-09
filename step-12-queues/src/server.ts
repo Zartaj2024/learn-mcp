@@ -4,7 +4,8 @@ import { registerCompanyTools } from "./companies";
 import type { Db } from "./db";
 import type { MembershipDirectory } from "./directory";
 import type { Embedder } from "./embeddings";
-import { registerProductionTools } from "./orders";
+import { NotFoundError, ValidationError } from "./errors";
+import { createOrder, registerProductionTools } from "./orders";
 import { registerRetrievalTools } from "./retrieval";
 import { registerSalesTools } from "./sales";
 import { registerSkills } from "./skills";
@@ -68,7 +69,7 @@ export function createServer(
   );
   registerRetrievalTools(server, tenant, db, dependencies.embedder);
   registerSkills(server, tenant);
-  registerDraftTools(server, tenant, dependencies.userState);
+  registerDraftTools(server, tenant, db, dependencies.userState);
   registerImportTools(server, tenant, db, {
     orderImports: dependencies.orderImports,
     authDb: dependencies.authDb,
@@ -84,6 +85,7 @@ export function createServer(
 function registerDraftTools(
   server: McpServer,
   tenant: TenantContext | null,
+  db: Db,
   userState: DurableObjectNamespace | undefined,
 ): void {
   const userObject = tenant && userState
@@ -124,16 +126,23 @@ function registerDraftTools(
         method: "GET",
       });
       const data = (await res.json()) as {
-        draft: { lines: Array<{ productId: string; quantity: number }>; updatedAt: number } | null;
-        updatedAt: number | null;
+        draft: {
+          lines: Array<{ productId: string; quantity: number }>;
+          updatedAt: number | null;
+        };
       };
+      const lineCount = data.draft.lines.length;
+      const updatedAt = data.draft.updatedAt;
       return {
         content: [
           {
             type: "text",
-            text: data.draft
-              ? `Draft order: ${data.draft.lines.length} line(s), updated ${new Date(data.draft.updatedAt).toLocaleString()}.`
-              : "Your draft order is empty.",
+            text:
+              lineCount > 0
+                ? `Draft order: ${lineCount} line(s), updated ${
+                    updatedAt ? new Date(updatedAt).toLocaleString() : "unknown"
+                  }.`
+                : "Your draft order is empty.",
           },
         ],
         structuredContent: data,
@@ -237,10 +246,21 @@ function registerDraftTools(
     {
       title: "Submit draft order",
       description:
-        "Submit the signed-in user's draft order. Validates the draft and creates the order in Neon. Use only when the user is ready to place their order.",
+        "Submit the signed-in user's draft order. Validates the draft, creates the order in Neon with the existing create_order logic, and clears the draft only after the order is saved. Pass the customer ID and, optionally, the order date (YYYY-MM-DD, defaults to today). Use only when the user is ready to place their order.",
       inputSchema: submitDraftSchema,
       outputSchema: z.object({
         submitted: z.boolean(),
+        orderId: z.string(),
+        orderDate: z.string(),
+        customerId: z.string(),
+        lines: z.array(
+          z.object({
+            productId: z.string(),
+            quantity: z.number().int().positive(),
+            unitPrice: z.string(),
+          }),
+        ),
+        total: z.string(),
         message: z.string(),
       }),
       annotations: {
@@ -250,7 +270,7 @@ function registerDraftTools(
         openWorldHint: false,
       },
     },
-    async () => {
+    async (input) => {
       if (tenant === null || !userObject) {
         return {
           content: [{ type: "text", text: "Sign in before submitting your draft." }],
@@ -268,16 +288,63 @@ function registerDraftTools(
           isError: true,
         };
       }
-      const data = (await res.json()) as { message?: string };
-      return {
-        content: [
-          {
-            type: "text",
-            text: data.message || "Draft submitted successfully.",
-          },
-        ],
-        structuredContent: data,
+      if (res.status === 400) {
+        const data = (await res.json()) as { message?: string };
+        return {
+          content: [
+            {
+              type: "text",
+              text: data.message || "Your draft is empty. Add a product before submitting it.",
+            },
+          ],
+          isError: true,
+        };
+      }
+
+      const data = (await res.json()) as {
+        draft: { lines: Array<{ productId: string; quantity: number }> };
       };
+      try {
+        const order = await createOrder(db, tenant.orgId, {
+          customerId: input.customerId,
+          orderDate: input.orderDate ?? new Date().toISOString().slice(0, 10),
+          items: data.draft.lines,
+        });
+        // Clear only after the order is committed in Neon, so a failure keeps
+        // the draft for a safe retry.
+        await stub.fetch("https://durable-object/draft", {
+          method: "DELETE",
+        });
+        return {
+          content: [
+            {
+              type: "text",
+              text: `Created order ${order.orderId} for ${order.customerId} on ${order.orderDate}. Total: ${order.total}. Draft cleared.`,
+            },
+          ],
+          structuredContent: {
+            submitted: true,
+            ...order,
+            message: "Draft submitted and saved as an order.",
+          },
+        };
+      } catch (error) {
+        if (error instanceof ValidationError || error instanceof NotFoundError) {
+          return {
+            content: [{ type: "text", text: error.message }],
+            isError: true,
+          };
+        }
+        return {
+          content: [
+            {
+              type: "text",
+              text: "Could not create the order. Your draft is still here; check the customer and try again.",
+            },
+          ],
+          isError: true,
+        };
+      }
     },
   );
 }

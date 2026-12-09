@@ -62,12 +62,10 @@ export class UserState extends DurableObject<Env> {
   /** View the current draft order. */
   private async viewDraft(): Promise<Response> {
     const draft = (await this.storage.get("draft")) as DraftOrder | null;
-    const updatedAt = (await this.storage.get("draftUpdatedAt")) as
-      | string
-      | null;
+    // An empty draft is normal, so always return a draft object. MCP clients
+    // validate the structured output, and null/undefined fails that check.
     return Response.json({
-      draft,
-      updatedAt,
+      draft: draft ?? { lines: [], updatedAt: null },
     });
   }
 
@@ -140,19 +138,22 @@ export class UserState extends DurableObject<Env> {
 
     const draft = (await this.storage.get("draft")) as DraftOrder | null;
     if (!draft || draft.lines.length === 0) {
-      return Response.json({ error: "empty_draft" }, { status: 400 });
+      return Response.json(
+        {
+          error: "empty_draft",
+          message:
+            "Your draft is empty. Add a product before submitting it.",
+        },
+        { status: 400 },
+      );
     }
 
-    // Clear the draft first so a retry doesn't create a duplicate order
-    await this.storage.delete("draft");
-    await this.storage.delete("draftUpdatedAt");
-
-    // The actual order creation is handled by the Worker via create_order
-    // after this tool returns success. We just signal that the draft is ready.
+    // The Worker creates the order in Neon and clears the draft only after the
+    // order is saved, so a failed submit leaves the draft intact for a retry.
     return Response.json({
       submitted: true,
       draft,
-      message: "Draft submitted. The order will be created in Neon.",
+      message: "Draft is ready to write to Neon.",
     });
   }
 
@@ -219,7 +220,14 @@ export const addToDraftSchema = z.object({
 });
 
 /** Zod schema for the submit_draft tool input. */
-export const submitDraftSchema = z.object({});
+export const submitDraftSchema = z.object({
+  customerId: z.string().min(1).max(100),
+  /** Defaults to today in the Worker when omitted. */
+  orderDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
+});
 
 /** Zod schema for the clear_draft tool input. */
 export const clearDraftSchema = z.object({});

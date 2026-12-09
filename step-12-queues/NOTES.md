@@ -43,6 +43,7 @@ https://learn-mcp-step-12.learn-mcp-step12.workers.dev/mcp
 - New Queue tests: CSV + size/header checks; 50-row batching + chunking; tenant envelope; bad rows; unknown customer/product; invalid dates; invalid quantity; per-row status; retry + concurrent `ON CONFLICT`; cross-company; forbidden `org_id` / `user_id`; runtime revocation; DLQ; `get_import_status`; no forbidden tool inputs.
 - Deployed version checks: `/health=200 ok`; unauthenticated `/mcp` `401` + `WWW-Authenticate`; OAuth protected-resource `200`; authorization-server `200`; `client_id_metadata_document_supported=true`; Queue producer + consumer + DLQ consumer attached.
 - Widget build runs; only harmless Wrangler warnings remain about optional `fallthrough`, workers.dev preview URLs, and Workers AI free usage. `npm audit` was not run; no dependencies were changed. No generated `widgets/generated/`, `.wrangler/`, `node_modules/`, `.dev.vars`, `.env`, secrets, tokens, connection strings, screenshots with private content, or bootcamp-owned files are committed. Only `.dev.vars.example` placeholders are allowed.
+- Post-completion fix, backported from Step 11: `view_draft` now returns an empty draft object when there is no draft, and `submit_draft` takes `customerId` plus an optional `orderDate`, calls `create_order`, and clears the draft only after Neon commits the order. The deployed Worker was updated to version `0bd77ed5-b1f0-4a90-80be-7e04359df4b2`; live checks after deploy: `/health=200 ok`, unauthenticated `/mcp=401`, OAuth protected-resource `200`.
 
 ## Client verification
 
