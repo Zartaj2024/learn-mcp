@@ -1,0 +1,90 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "learn-mcp-step-13",
+	"main": "src/index.ts",
+	// The pinned Workerd in @cloudflare/vitest-plugin supports 2026-11-30 as the
+	// newest compatibility date, so the step's tests and its deploy agree.
+	"compatibility_date": "2026-11-30",
+	"vars": {
+		"BETTER_AUTH_URL": "https://learn-mcp-step-13.learn-mcp-step12.workers.dev",
+		"MCP_RESOURCE_URL": "https://learn-mcp-step-13.learn-mcp-step12.workers.dev/mcp"
+	},
+	// Widget bundles are built to widgets/generated/*.html by build:widgets.
+	// Wrangler imports them as text modules so the Worker can serve each one as
+	// a ui:// resource without reading the filesystem at runtime.
+	"rules": [
+		{
+			"type": "Text",
+			"globs": [
+				"**/*.html"
+			]
+		}
+	],
+	"ai": {
+		"binding": "AI"
+	},
+	"d1_databases": [
+    {
+      "binding": "AUTH_DB",
+      "database_name": "learn-mcp-step-13-auth",
+      "database_id": "d562dea7-4626-4e78-8af5-62799549ebad",
+      "migrations_dir": "migrations"
+    }
+  ],
+	"kv_namespaces": [
+		{
+			"binding": "SETTINGS",
+			"id": "2a18d9610e3345f69442e709389e2bd1"
+		}
+	],
+	"hyperdrive": [
+		{
+			"binding": "HYPERDRIVE",
+			"id": "ce8499e4a6544026a37df19b44fde68c"
+		}
+	],
+	"queues": {
+		"producers": [
+			{
+				"binding": "ORDER_IMPORTS",
+				"queue": "learn-mcp-step-13-order-imports"
+			}
+		],
+		"consumers": [
+			{
+				"queue": "learn-mcp-step-13-order-imports",
+				"max_batch_size": 5,
+				"max_batch_timeout": 5,
+				"max_retries": 3,
+				"dead_letter_queue": "learn-mcp-step-13-order-imports-dlq"
+			},
+			{
+				"queue": "learn-mcp-step-13-order-imports-dlq",
+				"max_batch_size": 10,
+				"max_batch_timeout": 5,
+				"max_retries": 0
+			}
+		]
+	},
+	"workflows": [
+		{
+			"name": "generate_sales_report",
+			"binding": "SALES_REPORT",
+			"class_name": "SalesReportWorkflow"
+		}
+	],
+	"durable_objects": {
+		"bindings": [
+			{
+				"name": "USER_STATE",
+				"class_name": "UserState"
+			}
+		]
+	},
+	"migrations": [
+		{
+			"tag": "v1",
+			"new_sqlite_classes": ["UserState"]
+		}
+	]
+}
