@@ -1,0 +1,73 @@
+{
+  "description": "Fixed retrieval questions, six per company: five the policies answer and one they do not. `npm run eval:retrieval` checks the expected document and line appear in the top three, and that the off-topic question abstains. A CI drop below the baseline fails the build.",
+  "baseline": {
+    "foundInTop3": 10,
+    "abstentions": 2
+  },
+  "thresholds": {
+    "test": 0.3,
+    "real": 0.55
+  },
+  "questions": [
+    {
+      "company": "shared",
+      "question": "What is the maximum standard discount for a new customer?",
+      "expect": { "documentId": "discounts", "line": 1 }
+    },
+    {
+      "company": "shared",
+      "question": "Who must approve a discount between 10 and 20 percent?",
+      "expect": { "documentId": "discounts", "line": 2 }
+    },
+    {
+      "company": "shared",
+      "question": "How many days do customers have to return unopened items?",
+      "expect": { "documentId": "returns", "line": 1 }
+    },
+    {
+      "company": "shared",
+      "question": "How long until a refund reaches the original payment method?",
+      "expect": { "documentId": "returns", "line": 5 }
+    },
+    {
+      "company": "shared",
+      "question": "What are the standard payment terms for an invoice?",
+      "expect": { "documentId": "credit-terms", "line": 1 }
+    },
+    {
+      "company": "shared",
+      "question": "What is the capital of France?",
+      "expect": { "abstain": true }
+    },
+    {
+      "company": "enterprise",
+      "question": "What is the maximum standard discount for a new customer?",
+      "expect": { "documentId": "discounts", "line": 1 }
+    },
+    {
+      "company": "enterprise",
+      "question": "Who must approve a discount between 15 and 25 percent?",
+      "expect": { "documentId": "discounts", "line": 2 }
+    },
+    {
+      "company": "enterprise",
+      "question": "How long do customers have to return opened items?",
+      "expect": { "documentId": "returns", "line": 2 }
+    },
+    {
+      "company": "enterprise",
+      "question": "How quickly are damaged or faulty goods replaced?",
+      "expect": { "documentId": "returns", "line": 3 }
+    },
+    {
+      "company": "enterprise",
+      "question": "What are the standard payment terms for an invoice?",
+      "expect": { "documentId": "credit-terms", "line": 1 }
+    },
+    {
+      "company": "enterprise",
+      "question": "Who won the world cup in 2010?",
+      "expect": { "abstain": true }
+    }
+  ]
+}
