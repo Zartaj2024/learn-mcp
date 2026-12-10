@@ -67,8 +67,8 @@ Domain 7, Tools and MCP (7.1 Tool Design and Response Shaping, 7.2 Extension Cap
 - [x] Authority check: only admin/owner can `set_sales_threshold`
 - [x] Claude.ai: Events not supported — documented in client matrix
 - [x] ChatGPT: webhook-only — documented in client matrix
-- [ ] `claude.png` — live MCP conversation, cropped (needs capture; currently shows Claude AI Events workflow)
-- [ ] `chatgpt.png` — live MCP conversation, cropped (needs capture; ChatGPT webhook-only for Events)
+- [x] `claude.png` — live MCP conversation, cropped, verified no private content
+- [x] `chatgpt.png` — live MCP conversation, cropped, verified no private content
 - [x] NOTES.md starts with live URL
 - [x] 10 practice answers included
 - [x] Reflection last, before tag
