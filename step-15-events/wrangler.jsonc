@@ -1,0 +1,100 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "learn-mcp-step-15",
+	"main": "src/index.ts",
+	// The pinned Workerd in @cloudflare/vitest-plugin supports 2026-11-30 as the
+	// newest compatibility date, so the step's tests and its deploy agree.
+	"compatibility_date": "2026-11-30",
+	"vars": {
+		"BETTER_AUTH_URL": "https://learn-mcp-step-15.learn-mcp-step12.workers.dev",
+		"MCP_RESOURCE_URL": "https://learn-mcp-step-15.learn-mcp-step12.workers.dev/mcp"
+	},
+	// Widget bundles are built to widgets/generated/*.html by build:widgets.
+	// Wrangler imports them as text modules so the Worker can serve each one as
+	// a ui:// resource without reading the filesystem at runtime.
+	"rules": [
+		{
+			"type": "Text",
+			"globs": [
+				"**/*.html"
+			]
+		}
+	],
+	"ai": {
+		"binding": "AI"
+	},
+	"d1_databases": [
+    {
+      "binding": "AUTH_DB",
+      "database_name": "learn-mcp-step-15-auth",
+      "database_id": "f22125b1-a63a-462e-8bb8-f972a973c336",
+      "migrations_dir": "migrations"
+    }
+  ],
+	"kv_namespaces": [
+		{
+			"binding": "SETTINGS",
+			"id": "aa2624e497184cfca270b6ee5bcad5cc"
+		}
+	],
+	"hyperdrive": [
+		{
+			"binding": "HYPERDRIVE",
+			"id": "d920fe9a14024c9d8ef8943cacf12b25"
+		}
+	],
+	"queues": {
+		"producers": [
+			{
+				"binding": "ORDER_IMPORTS",
+				"queue": "learn-mcp-step-15-order-imports"
+			},
+			{
+				"binding": "EVENTS",
+				"queue": "learn-mcp-step-15-events"
+			}
+		],
+		"consumers": [
+			{
+				"queue": "learn-mcp-step-15-order-imports",
+				"max_batch_size": 5,
+				"max_batch_timeout": 5,
+				"max_retries": 3,
+				"dead_letter_queue": "learn-mcp-step-15-order-imports-dlq"
+			},
+			{
+				"queue": "learn-mcp-step-15-order-imports-dlq",
+				"max_batch_size": 10,
+				"max_batch_timeout": 5,
+				"max_retries": 0
+			},
+			{
+				"queue": "learn-mcp-step-15-events",
+				"max_batch_size": 10,
+				"max_batch_timeout": 5,
+				"max_retries": 3
+			}
+		]
+	},
+	"workflows": [
+		{
+			"name": "generate_sales_report_step_15",
+			"binding": "SALES_REPORT",
+			"class_name": "SalesReportWorkflow"
+		}
+	],
+	"durable_objects": {
+		"bindings": [
+			{
+				"name": "USER_STATE",
+				"class_name": "UserState"
+			}
+		]
+	},
+	"migrations": [
+		{
+			"tag": "v1",
+			"new_sqlite_classes": ["UserState"]
+		}
+	]
+}

@@ -1,0 +1,31 @@
+# Copy this file to .dev.vars for local development and replace the placeholders.
+# Never commit a real .dev.vars file, Neon connection string, or secret.
+BETTER_AUTH_SECRET=replace-with-a-long-random-value
+# The owner roles run migrations and seed the teaching data.
+# Shared database: most companies live here, in shared tables with RLS.
+MIGRATION_DATABASE_URL=postgresql://owner:password@ep-example.neon.tech/neondb?sslmode=require
+# Dedicated enterprise database: one Neon project (or branch) per enterprise tenant.
+ENTERPRISE_MIGRATION_DATABASE_URL=postgresql://owner:password@ep-enterprise.neon.tech/neondb?sslmode=require
+# The connector role is what the Worker uses. It can read and write business
+# rows but cannot change the schema, and it has no BYPASSRLS.
+DATABASE_URL=postgresql://app_connector:password@ep-example.neon.tech/neondb?sslmode=require
+ENTERPRISE_DATABASE_URL=postgresql://app_connector:password@ep-enterprise.neon.tech/neondb?sslmode=require
+# Set this only when you want to reuse the same connector password in another
+# environment. Otherwise `npm run db:role` generates one per branch.
+CONNECTOR_PASSWORD=replace-with-a-long-hex-password
+# Optional local URLs. Defaults to the request origin when omitted.
+BETTER_AUTH_URL=http://localhost:8787
+MCP_RESOURCE_URL=http://localhost:8787/mcp
+# Used by `npm run db:seed` to copy the demo company's sales data into your company.
+SEED_ORG_ID=replace-with-your-company-id-from-the-token
+# The enterprise company registered in public.tenants as a dedicated tenant.
+ENTERPRISE_ORG_ID=replace-with-your-enterprise-company-id
+# Used only by `npm run embed` and `npm run eval:retrieval -- --real`, never by
+# the deployed Worker. Name the token WORKERS_AI_API_TOKEN, not
+# CLOUDFLARE_API_TOKEN, because Wrangler reads CLOUDFLARE_API_TOKEN for deploys.
+# If the token is omitted, the scripts fall back to `npx wrangler auth token`.
+WORKERS_AI_API_TOKEN=replace-with-a-workers-ai-api-token
+CLOUDFLARE_ACCOUNT_ID=replace-with-your-cloudflare-account-id
+# Set to 1 only in tests so the Worker uses the deterministic embedder and
+# touches no remote AI binding.
+# TEST_EMBEDDER=1
