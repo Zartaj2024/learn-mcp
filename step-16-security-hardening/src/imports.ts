@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/server";
+import { confirmationFields } from "./confirmation";
 import { forTenant, type Db } from "./db";
 import type { TenantContext } from "./types";
 
@@ -143,9 +144,11 @@ export function registerImportTools(
       title: "Bulk import orders",
       description:
         "Import many orders from CSV in the background. CSV header must include customer_id,order_date,product_id,quantity. Checks header + size, records a new import for the signed-in company, splits rows into batches of 50, and returns an import ID immediately. Use for large imports; chat keeps answering.",
-      inputSchema: z.object({
-        csv: z.string().min(1).max(MAX_CSV_BYTES).describe("CSV text including header row."),
-      }),
+      inputSchema: z
+        .object({
+          csv: z.string().min(1).max(MAX_CSV_BYTES).describe("CSV text including header row."),
+        })
+        .extend(confirmationFields),
       outputSchema: z.object({
         import_id: z.string(),
         total_rows: z.number().int().nonnegative(),

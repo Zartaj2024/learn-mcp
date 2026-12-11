@@ -12,6 +12,7 @@ import type {
   MembershipDirectory,
 } from "../src/directory";
 import { deterministicTestEmbedder } from "../src/embeddings";
+import { DESTRUCTIVE_TOOLS } from "../src/confirmation";
 import { createServer } from "../src/server";
 import type { CompanySettings, SettingsCache } from "../src/settings-cache";
 import type { TenantContext } from "../src/types";
@@ -368,6 +369,34 @@ describe("learn-mcp-step-16 production, company and retrieval tools", () => {
       expect(JSON.stringify(tool.inputSchema ?? {})).not.toContain("user_id");
     }
   });
+
+  it("publishes the confirmation fields on every destructive tool", async () => {
+    const payload = await rpc(admin, salesDb(), "tools/list", {}, 19);
+    const tools = payload.result?.tools ?? [];
+    const byName = new Map(tools.map((tool) => [tool.name, tool]));
+
+    for (const name of DESTRUCTIVE_TOOLS) {
+      const schema = byName.get(name)?.inputSchema as
+        | { properties?: Record<string, unknown> }
+        | undefined;
+      expect(propertiesOf(schema), name).toEqual(
+        expect.arrayContaining(["confirmationToken", "confirmationPhrase"]),
+      );
+    }
+    // A read-only tool must not advertise confirmation fields.
+    const read = byName.get("get_report_status")?.inputSchema as
+      | { properties?: Record<string, unknown> }
+      | undefined;
+    expect(Object.keys(read?.properties ?? {})).not.toContain(
+      "confirmationToken",
+    );
+  });
+
+  function propertiesOf(
+    schema: { properties?: Record<string, unknown> } | undefined,
+  ): string[] {
+    return Object.keys(schema?.properties ?? {});
+  }
 
   it("describes tables inside a tenant transaction", async () => {
     const db = salesDb();

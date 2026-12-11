@@ -6,6 +6,7 @@ import type {
 } from "cloudflare:workers";
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { confirmationFields } from "./confirmation";
 import { forTenant, type Db, type QueryRow } from "./db";
 import type { RouterEnv } from "./router";
 import { tenantDb } from "./router";
@@ -717,13 +718,15 @@ export function registerReportTools(
       title: "Approve a sales report",
       description:
         "Approve a finished year-end report so its Workflow can re-check authority and publish it. Only an admin or owner of the signed-in company may approve, and only a run that belongs to that company. Use when an admin asks to approve a report.",
-      inputSchema: z.object({
-        runId: z
-          .string()
-          .min(1)
-          .max(200)
-          .describe("The run ID returned by start_sales_report."),
-      }),
+      inputSchema: z
+        .object({
+          runId: z
+            .string()
+            .min(1)
+            .max(200)
+            .describe("The run ID returned by start_sales_report."),
+        })
+        .extend(confirmationFields),
       outputSchema: z.object({
         runId: z.string(),
         approved: z.boolean(),

@@ -1,6 +1,6 @@
 https://learn-mcp-step-16.zartajalichanna25.workers.dev/mcp
 
-**Status:** deployed at the URL above; tests and typecheck pass locally. Live client verification and fresh `claude.png`/`chatgpt.png` captures are still pending — the files currently in this folder are Step 15 copies and must be replaced before submission.
+**Status:** deployed at the URL above; tests and typecheck pass locally (122 tests). Live verification finished on 2026-12-11 in both clients, and the fresh full-page `claude.png` and `chatgpt.png` in this folder show a working read, a destructive call refused for a wrong confirmation phrase, and the injection test quoted as data with the server still working. The committed code is `63b8393`; the published-schema fix found during that live test is staged with the screenshots.
 
 ### What I built
 
@@ -14,6 +14,7 @@ Key hardened layers:
    - **Elicitation** (modern clients supporting the 2026-07-28 protocol): a sealed `requestState` is returned via `input_required` with a form asking the user to type the exact confirmation phrase; the retry carries `inputResponses.confirm` with the phrase and the sealed `requestState`, which the gate verifies.
    - **Two-call fallback** (older or non-elicitation clients): the first call returns a summary and a sealed `confirmationToken`; the second call must send the token and the exact phrase back.
    - The sealed token is bound to `orgId`, `userId`, `tool`, the SHA-256 digest of `arguments`, and `expiresAt` (5 min TTL), using the SDK's `createRequestStateCodec` with a `REQUEST_STATE_SECRET` Worker secret. A retry from another company, user, with changed arguments, or with an expired/wrong phrase is refused with a distinct refusal message.
+    - All twelve tools publish `confirmationToken` and `confirmationPhrase` in their `inputSchema`, so the two-call fallback works even in a strict client that drops undeclared fields. A `tools/list` test fails if a destructive tool's schema omits either field.
 4. **Forbidden input fields** — All tools' Zod schemas use `.strict()`, and the server scans raw JSON-RPC bodies for forbidden field names (`org_id`, `orgid`, `organization`, `organization_id`, `company`, `company_id`, `tenant`, `tenant_id`, `user_id`, `userId`, `role`, `roles`, `admin`, `is_admin`, `owner`, `is_owner`). Any request trying to choose its own tenant via these fields gets a 400 `forbiddenFieldResponse`.
 5. **Input validation and prompt injection** — Every tool input is validated with strict Zod schemas. Text from the database, CSV imports, event payloads, skill outputs and widget text is treated as untrusted data; it never influences control flow or gets interpolated into prompts. A test with injected SQL/DROP TABLE text in a customer/product name shows the instruction is harmless.
 6. **Output sanitization** — Audit log entries contain only safe fields (`orgId`, `userId`, `tool`, `role`, `outcome`, `scope`, `durationMs`); no arguments, no secrets, no PII. `console.error` has been removed; all errors go through sanitization that redacts secrets and truncates personal data.

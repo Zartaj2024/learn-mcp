@@ -1,5 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { confirmationFields } from "./confirmation";
 import { forTenant, type Db } from "./db";
 import { assertVectors, type Embedder } from "./embeddings";
 import { splitIntoPassages } from "./policies";
@@ -63,21 +64,23 @@ const productSearchSchema = z.object({
   limit: z.number().int().min(1).max(10).optional(),
 });
 
-const addDocumentSchema = z.object({
-  documentId: z
-    .string()
-    .min(1)
-    .max(64)
-    .regex(
-      /^[a-z0-9][a-z0-9-]*$/,
-      "Use lowercase letters, numbers and hyphens, for example returns-eu.",
-    ),
-  title: z.string().min(1).max(200),
-  content: z
-    .string()
-    .min(1)
-    .max(MAX_DOCUMENT_CHARS + 1, "The document is too large."),
-});
+const addDocumentSchema = z
+  .object({
+    documentId: z
+      .string()
+      .min(1)
+      .max(64)
+      .regex(
+        /^[a-z0-9][a-z0-9-]*$/,
+        "Use lowercase letters, numbers and hyphens, for example returns-eu.",
+      ),
+    title: z.string().min(1).max(200),
+    content: z
+      .string()
+      .min(1)
+      .max(MAX_DOCUMENT_CHARS + 1, "The document is too large."),
+  })
+  .extend(confirmationFields);
 
 function textContent(text: string) {
   return [{ type: "text" as const, text }];

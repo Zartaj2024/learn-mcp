@@ -13,6 +13,7 @@
  */
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { confirmationFields } from "./confirmation";
 import { forTenant, type Db, type QueryRow } from "./db";
 import {
   getUserState,
@@ -670,10 +671,12 @@ export function registerEventTools(
       title: "Set the monthly sales threshold",
       description:
         "Set the monthly revenue threshold that triggers a sales.threshold_reached event for the signed-in company. Only an admin or owner may change it.",
-      inputSchema: z.object({
-        // numeric(12,2): up to 10 digits before the decimal point.
-        threshold: z.string().regex(/^\d{1,10}(\.\d{1,2})?$/),
-      }),
+      inputSchema: z
+        .object({
+          // numeric(12,2): up to 10 digits before the decimal point.
+          threshold: z.string().regex(/^\d{1,10}(\.\d{1,2})?$/),
+        })
+        .extend(confirmationFields),
       outputSchema: z.object({ threshold: z.string() }),
       annotations: {
         readOnlyHint: false,

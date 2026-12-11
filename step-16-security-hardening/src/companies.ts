@@ -1,5 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { confirmationFields } from "./confirmation";
 import { forTenant, type Db, type QueryRow } from "./db";
 import type { MembershipDirectory } from "./directory";
 import { NotFoundError, ValidationError } from "./errors";
@@ -219,14 +220,16 @@ export function registerCompanyTools(
       title: "Update company settings",
       description:
         "Change the signed-in company's currency, fiscal year start month or sales threshold. Admin only. Saves to the company's database and clears the cached copy.",
-      inputSchema: z.object({
-        currency: z
-          .string()
-          .regex(/^[A-Z]{3}$/, "Use a three-letter currency code.")
-          .optional(),
-        fiscalYearStartMonth: z.number().int().min(1).max(12).optional(),
-        salesThreshold: z.number().min(0).max(1_000_000_000).optional(),
-      }),
+      inputSchema: z
+        .object({
+          currency: z
+            .string()
+            .regex(/^[A-Z]{3}$/, "Use a three-letter currency code.")
+            .optional(),
+          fiscalYearStartMonth: z.number().int().min(1).max(12).optional(),
+          salesThreshold: z.number().min(0).max(1_000_000_000).optional(),
+        })
+        .extend(confirmationFields),
       outputSchema: z.object({
         settings: settingsShape,
         source: z.literal("database"),
@@ -283,10 +286,12 @@ export function registerCompanyTools(
       title: "Invite a member",
       description:
         "Record an invitation for someone to join the signed-in company with the member or admin role. Admin only. No email is sent; the invitation is stored for the person to accept.",
-      inputSchema: z.object({
-        email: z.string().email().max(320),
-        role: z.enum(["admin", "member"]),
-      }),
+      inputSchema: z
+        .object({
+          email: z.string().email().max(320),
+          role: z.enum(["admin", "member"]),
+        })
+        .extend(confirmationFields),
       outputSchema: z.object({
         invitation: z.object({
           id: z.string(),
@@ -328,9 +333,11 @@ export function registerCompanyTools(
       title: "Remove a member",
       description:
         "Remove someone from the signed-in company by email or member ID. Admin only. The removed member loses access on their next call. The last admin cannot be removed.",
-      inputSchema: z.object({
-        identifier: z.string().min(1).max(320),
-      }),
+      inputSchema: z
+        .object({
+          identifier: z.string().min(1).max(320),
+        })
+        .extend(confirmationFields),
       outputSchema: z.object({
         removed: z.object({
           memberId: z.string(),

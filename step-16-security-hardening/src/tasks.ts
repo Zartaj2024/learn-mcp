@@ -14,6 +14,7 @@
  */
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { confirmationFields } from "./confirmation";
 import { forTenant, type Db, type QueryRow } from "./db";
 import {
   loadReport,
@@ -781,10 +782,12 @@ export function registerTaskTools(
       title: "Answer a sales report task",
       description:
         "Confirm or decline a report task that is waiting for input. The answer is accepted only from the same user and company that started the task, and only while that user is still a member. Confirm publishes the saved report; decline cancels the task and terminates its Workflow run.",
-      inputSchema: z.object({
-        taskId: z.string().min(1).max(200),
-        confirm: z.boolean(),
-      }),
+      inputSchema: z
+        .object({
+          taskId: z.string().min(1).max(200),
+          confirm: z.boolean(),
+        })
+        .extend(confirmationFields),
       outputSchema: statusSchema,
       annotations: {
         readOnlyHint: false,
@@ -825,15 +828,17 @@ export function registerTaskTools(
       title: "Cancel a sales report task",
       description:
         "Cancel a report task and terminate the Workflow run behind it, so no report is published later. Only tasks that belong to the signed-in company can be cancelled.",
-      inputSchema: z.object({
-        taskId: z.string().min(1).max(200),
-        reason: z
-          .string()
-          .min(1)
-          .max(200)
-          .optional()
-          .describe("Why the task was cancelled."),
-      }),
+      inputSchema: z
+        .object({
+          taskId: z.string().min(1).max(200),
+          reason: z
+            .string()
+            .min(1)
+            .max(200)
+            .optional()
+            .describe("Why the task was cancelled."),
+        })
+        .extend(confirmationFields),
       outputSchema: statusSchema,
       annotations: {
         readOnlyHint: false,
