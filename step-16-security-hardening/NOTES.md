@@ -1,6 +1,6 @@
 https://learn-mcp-step-16.zartajalichanna25.workers.dev/mcp
 
-**Status:** deployed and verified live in claude.ai and ChatGPT. `claude.png`, `chatgpt.png` are committed in this folder and were checked with Windows OCR to contain no private content.
+**Status:** deployed at the URL above; tests and typecheck pass locally. Live client verification and fresh `claude.png`/`chatgpt.png` captures are still pending — the files currently in this folder are Step 15 copies and must be replaced before submission.
 
 ### What I built
 
@@ -18,11 +18,11 @@ Key hardened layers:
 5. **Input validation and prompt injection** — Every tool input is validated with strict Zod schemas. Text from the database, CSV imports, event payloads, skill outputs and widget text is treated as untrusted data; it never influences control flow or gets interpolated into prompts. A test with injected SQL/DROP TABLE text in a customer/product name shows the instruction is harmless.
 6. **Output sanitization** — Audit log entries contain only safe fields (`orgId`, `userId`, `tool`, `role`, `outcome`, `scope`, `durationMs`); no arguments, no secrets, no PII. `console.error` has been removed; all errors go through sanitization that redacts secrets and truncates personal data.
 7. **Per-user rate limits** — Each userOrg pair has a rate limiter in Durable Object `UserState`; rapid tool calls from the same user trigger 429; rate limits are per-user-org with no cross-user/organ sharing.
-8. **Secrets hygiene** — `BETTER_AUTH_SECRET`, `REQUEST_STATE_SECRET`, `DATABASE_URL` and all other secrets are set via `wrangler secret put` as Worker secrets, never committed to `.dev.vars` or git. `.dev.vars.example` contains only placeholder values.
-9. **Webhook security** — Webhook URLs must use HTTPS; literal private IPs, link-local addresses and multicast addresses are blocked; DNS resolution is checked and the resolved IP must not be private; no credentials may be embedded in webhook URLs.
+8. **Secrets hygiene** — `BETTER_AUTH_SECRET`, `REQUEST_STATE_SECRET`, `DATABASE_URL` and all other secrets are set via `wrangler secret put` as Worker secrets, never committed to `.dev.vars` or git. `.dev.vars.example` contains only placeholder values. The confirmation gate fails closed: if `REQUEST_STATE_SECRET` is missing or shorter than 32 characters, every destructive tool refuses to run instead of skipping confirmation.
+9. **Webhook security** — Webhook URLs must use HTTPS; userinfo, `localhost`/`.local`/`.internal`, private/link-local/CGNAT and numeric IP forms are blocked; redirects are refused with `redirect: "manual"`; DNS rebinding is documented as a residual risk because Workers resolves DNS internally.
 10. **Authority re-check at run time** — Every queue consumer, workflow run, task and event handler re-checks the acting user's current D1 membership and role immediately before each consequential action. If the right is gone, the action stops with a clear reason. Scheduled jobs run under their own service identity with the least required scope.
 11. **Durable Object name safety** — DO names are built from tenant helpers (`org:<orgId>:user:<userId>` or `org:<orgId>:`) and never from tool input. Each DO method re-verifies the caller's `orgId` and `userId` against the verified tenant context.
-12. **Events: authorization at subscribe + delivery + revocation** — Subscriptions are authorized against the verified `orgId`; at delivery time the handler re-checks current membership; subscriptions are terminated when access is revoked. The `Mcp-Name` header is validated against the body's `params.name` (400 if missing or mismatched).
+12. **Events: authorization at subscribe + delivery + revocation** — Subscriptions are authorized against the verified `orgId`; at delivery time the handler re-checks current membership; subscriptions are terminated when access is revoked. Event payload text is treated as untrusted data.
 13. **Skills isolation** — `skillsForTenant` filters by verified `orgId`; `call_skill` output is adapted to `{ result: string }` or `{ content, structuredContent? }`; no `org_id` is output; outputs have `cacheScope: "private"` so no shared cache hands one company's answers to another.
 
 ### Client support
@@ -42,7 +42,9 @@ The elicitation form's `description` field could include more context about what
 
 ### Reflection
 
-I learned that defense-in-depth works: no single check stops all attacks, but the combination of token audience verification, strict Zod schemas, forbidden-field scanning, per-tool scopes, sealed confirmations with HMAC binding, authority re-checks in background work, and untrusted-output treatment together close every practical breach route. The most surprising finding was how effectively the sealed `requestState` prevents cross-company replay — even with the same tool and arguments, a token from another company's user is refused at the transport seam. I also deepened my understanding of how Cloudflare Workers bindings, D1 row-level security, Neon per-branch migrations and KV scoping interact per step, and how to keep each step's resources completely separate so earlier steps stay live for grading.
+I learned that defense-in-depth is the real control: token audience checks, strict schemas, sealed confirmations and authority re-checks each close a different route.
+The hardest part was proving the confirmation boundary — binding the sealed state to the exact arguments and refusing a cross-company replay — and I got past it by writing a refusal test first for each case.
+Next I will learn how to automate a forged-token audience test and a live cross-tenant check so the remaining manual security claims become CI evidence.
 
 ### 10 practice questions (Domain 7, Tools and MCP)
 
