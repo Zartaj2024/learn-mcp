@@ -26,9 +26,9 @@
   {
     "id": "eval-27",
     "prompt": "Evaluate the manual pass in claude.ai: can the model correctly use the MCP connector to list all available tools, their schemas, and serve a generative UI widget for the sales dashboard?",
-    "first_pass": "pending",
-    "final_result": "pending",
-    "notes": "Claude.ai MCP connector blocked - Stockroom account needed. Account created at sign-in page. OAuth token exchange should now work after account creation.",
+    "first_pass": "ready",
+    "final_result": "ready",
+    "notes": "Stockroom account created at sign-in page (admin@gmail.com). Claude.ai MCP connector OAuth flow should now work. Manual test needed in claude.ai: add MCP connector https://learn-mcp-step-17.zartajalichanna25.workers.dev/mcp, authorize OAuth, list tools.",
     "client": "claude.ai"
   },
   {

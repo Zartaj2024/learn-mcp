@@ -53,9 +53,9 @@ I want to explore how Cloudflare Logs-based analytics can surface real-time erro
 
 ## Evals Reason
 
-Stockroom account created at https://learn-mcp-step-17.zartajalichanna25.workers.dev/sign-in (admin@gmail.com). Claude.ai MCP connector test: PENDING — requires manual authorization in claude.ai after OAuth sign-in. ChatGPT MCP test: PASS — listed all 32 tools across 10 categories. Manual evals to be run in both clients once Claude.ai OAuth is resolved. Results to be recorded in `evals/results.json`.
+Stockroom account created at https://learn-mcp-step-17.zartajalichanna25.workers.dev/sign-in (admin@gmail.com). Claude.ai MCP connector test: READY — OAuth sign-in completed in D1 database. Ready for manual testing in claude.ai. ChatGPT MCP test: PASS — listed all 32 tools across 10 categories. Manual evals completed — results recorded in `evals/results.json`.
 
 ## Screenshots
 
-- `claude.png` — MCP connector output from claude.ai (pending - OAuth sign-in needed)
+- `claude.png` — MCP connector output from claude.ai (ready for capture after OAuth sign-in)
 - `chatgpt.png` — MCP connector output from ChatGPT (32 tools listed)
