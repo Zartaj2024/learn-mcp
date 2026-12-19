@@ -1,0 +1,215 @@
+{
+  "$schema": "https://json-schema.org/schemas/2026-07-28/mcp-eval-prompts.json",
+  "prompts": [
+    {
+      "id": "eval-01",
+      "prompt": "Test that the Worker returns a 401 status when a request is made without a valid Better Auth token. Verify the error response includes a structured error code via safeErrorCode.",
+      "expected_tool": "health-check",
+      "expected_args": { "mode": "auth-missing" },
+      "widget": { "title": "Health Check", "description": "Widget showing service health and auth status" }
+    },
+    {
+      "id": "eval-02",
+      "prompt": "Verify that a cross-tenant test cannot read another organization's sales data via the reports tool. The test must assert isolation via a different orgId.",
+      "expected_tool": "get-reports",
+      "expected_args": { "orgId": "tenant-b", "filter": "sales" },
+      "widget": { "title": "Reports", "description": "Widget filtering reports by tenant" }
+    },
+    {
+      "id": "eval-03",
+      "prompt": "Test that the create-note tool properly prefixes KV keys with org: orgId using the orgKey helper. Insert a note and verify the key starts with org: followed by the organization ID.",
+      "expected_tool": "create-note",
+      "expected_args": { "orgId": "org-123", "content": "eval: key prefix verification" },
+      "widget": { "title": "Note Creator", "description": "Widget for creating and viewing notes per tenant" }
+    },
+    {
+      "id": "eval-04",
+      "prompt": "Verify that the orgKey helper always produces keys starting with 'org:' and that no bare kv.put calls exist without this prefix in the codebase.",
+      "expected_tool": "check-kv-prefix",
+      "expected_args": { "enforce": true },
+      "widget": { "title": "KV Prefix Check", "description": "Widget showing KV key compliance" }
+    },
+    {
+      "id": "eval-05",
+      "prompt": "Test that the Better Auth OAuth flow correctly seals requestState with HMAC, binding it to orgId, userId, tool name, arguments, and an expiry time of 5 minutes.",
+      "expected_tool": "oauth-callback",
+      "expected_args": { "requestStateTtl": "300" },
+      "widget": { "title": "OAuth Callback", "description": "Widget showing OAuth flow state" }
+    },
+    {
+      "id": "eval-06",
+      "prompt": "Verify that destructive Better Auth tools (password reset, email change) require a confirmed confirmationPhrase before proceeding, and that the confirmationPhrase is validated via the HMAC-sealed requestState.",
+      "expected_tool": "password-reset",
+      "expected_args": { "confirmationPhrase": true },
+      "widget": { "title": "Password Reset", "description": "Widget confirming password reset flow" }
+    },
+    {
+      "id": "eval-07",
+      "prompt": "Test that the `sanitizeForLog` function recursively redacts tokens, secrets, and PII from a sample error object with nested fields and array values.",
+      "expected_tool": "eval-log-safety",
+      "expected_args": { "input:": { "token": "secret-123", "password": "pass-456", "meta:": { "apiKey": "key-789" } } },
+      "widget": { "title": "Log Safety Tester", "description": "Widget testing sanitization of log values" }
+    },
+    {
+      "id": "eval-08",
+      "prompt": "Verify that every MCP tool entry and exit includes an OpenTelemetry span with the required attributes: tool.name, tool.args.summary, tenant.id, and result.status.",
+      "expected_tool": "span-audit",
+      "expected_args": { "required_attributes": ["tool.name", "tool.args.summary", "tenant.id", "result.status"] },
+      "widget": { "title": "Span Auditor", "description": "Widget showing span attribute compliance" }
+    },
+    {
+      "id": "eval-09",
+      "prompt": "Test that the queue import worker processes messages idempotently and that duplicate messages do not create duplicate business records. Use the dead-letter queue for repeated failures.",
+      "expected_tool": "process-imports",
+      "expected_args": { "idempotent": true, "dlq_threshold": 3 },
+      "widget": { "title": "Import Processor", "description": "Widget monitoring queue import status" }
+    },
+    {
+      "id": "eval-10",
+      "prompt": "Verify that the Durable Object name is constructed as 'org:<orgId>:user:<userId>' per the tenant helper, and that no Durable Object name is derived from raw tool input.",
+      "expected_tool": "durable-object-name",
+      "expected_args": { "orgId": "org-123", "userId": "user-456" },
+      "widget": { "title": "DO Name Generator", "description": "Widget generating correct DO names" }
+    },
+    {
+      "id": "eval-11",
+      "prompt": "Test that the embedding tool uses the Workers AI binding `@cf/baai/bge-m3` with 1,024 dimensions and cites the document and line number for each passage, abstaining below a similarity threshold of 0.3.",
+      "expected_tool": "embed-passage",
+      "expected_args": { "model": "@cf/baai/bge-m3", "threshold": 0.3 },
+      "widget": { "title": "Passage Embedder", "description": "Widget embedding and searching passages" }
+    },
+    {
+      "id": "eval-12",
+      "prompt": "Verify that the pgvector search tool cites document and line numbers for results, and that abstention occurs when the similarity score is below the threshold set in the tool's Zod schema.",
+      "expected_tool": "pgvector-search",
+      "expected_args": { "similarity_threshold": 0.3, "cite": true },
+      "widget": { "title": "Vector Search", "description": "Widget searching pgvector embeddings" }
+    },
+    {
+      "id": "eval-13",
+      "prompt": "Test that the data-matrix script generates the correct test matrix for cross-tenant scenarios, covering all combinations of orgId and tool types identified in the tenancy test suite.",
+      "expected_tool": "data-matrix",
+      "expected_args": { "matrix_type": "cross-tenant", "include_widgets": true },
+      "widget": { "title": "Test Matrix", "description": "Widget showing the test data matrix" }
+    },
+    {
+      "id": "eval-14",
+      "prompt": "Verify that the build-widgets script correctly bundles React widgets into ui:// resources and that the Worker can serve each one as a ui:// resource without reading the filesystem at runtime.",
+      "expected_tool": "build-widgets",
+      "expected_args": { "widget_dir": "widgets/generated", "serve_ui": true },
+      "widget": { "title": "Widget Builder", "description": "Widget bundling and serving status" }
+    },
+    {
+      "id": "eval-15",
+      "prompt": "Test that the migration generator correctly adds new SQLite classes to the D1 database schema and that the `v1` tag is applied to new migrations following the step-17 conventions.",
+      "expected_tool": "generate-migrations",
+      "expected_args": { "new_class": "SessionState", "tag": "v1" },
+      "widget": { "title": "Migration Generator", "description": "Widget showing generated migrations" }
+    },
+    {
+      "id": "eval-16",
+      "prompt": "Verify that the seed script correctly copies the demo company's sales data into a target company's Neon database, using the SEED_ORG_ID from .dev.vars to map the source organization.",
+      "expected_tool": "db-seed",
+      "expected_args": { "source_org_id": "org-demo", "target_org_id": "org-target" },
+      "widget": { "title": "Database Seeder", "description": "Widget showing seed progress" }
+    },
+    {
+      "id": "eval-17",
+      "prompt": "Test that the connector-role script generates a role with the minimum required permissions: read/write business rows but no BYPASSRLS, and that the role is linked to the correct organization via the tenant router.",
+      "expected_tool": "connector-role",
+      "expected_args": { "permissions": ["read", "write"], "bypass_rls": false },
+      "widget": { "title": "Connector Role", "description": "Widget showing role permissions" }
+    },
+    {
+      "id": "eval-18",
+      "prompt": "Test that the tenancy-live script runs the full cross-tenant test suite and that all 10 tenancy tests pass, verifying no tenant can read or write another tenant's business data.",
+      "expected_tool": "test:tenancy:live",
+      "expected_args": "run_suite",
+      "widget": { "title": "Tenancy Test Suite", "description": "Widget showing test results" }
+    },
+    {
+      "id": "eval-19",
+      "prompt": "Verify that the evaluation of tool inputs with Zod schemas validates required fields, enum constraints, and length limits before any business logic runs. No tool should accept a bare shape without z.object().",
+      "expected_tool": "zod-validation",
+      "expected_args": { "schema_strict": true, "require_z_object": true },
+      "widget": { "title": "Schema Validator", "description": "Widget validating tool input schemas" }
+    },
+    {
+      "id": "eval-20",
+      "prompt": "Test that the `allowScripts` field in package.json pins the exact workerd and esbuild versions required for compatibility_date 2026-11-30, and that no incompatible versions are installed.",
+      "expected_tool": "script-check",
+      "expected_args": { "pin_versions": true, "compatibility_date": "2026-11-30" },
+      "widget": { "title": "Version Pinner", "description": "Widget showing dependency versions" }
+    },
+    {
+      "id": "eval-21",
+      "prompt": "Verify that the typecheck:server script runs `tsc --noEmit` and produces no errors, and that the typecheck:widgets script runs `tsc --noEmit -p tsconfig.widgets.json` similarly cleanly.",
+      "expected_tool": "typecheck-verify",
+      "expected_args": { "server": "no-errors", "widgets": "no-errors" },
+      "widget": { "title": "Typecheck Results", "description": "Widget showing typecheck pass/fail" }
+    },
+    {
+      "id": "eval-22",
+      "prompt": "Test that the Vitest run with @cloudflare/vitest-plugin executes all 122 tests plus the cross-tenant test matrix in the Workers runtime, and that no test times out due to missing bindings.",
+      "expected_tool": "vitest-run",
+      "expected_args": "run_all",
+      "widget": { "title": "Vitest Runner", "description": "Widget showing test results summary" }
+    },
+    {
+      "id": "eval-23",
+      "prompt": "Verify that the `scripts/check-architecture.sh` script passes all 6 architecture rules and fails on any code change that crosses a boundary (e.g., a tool importing the db driver outside the tenant module).",
+      "expected_tool": "check-architecture",
+      "expected_args": "full_scan",
+      "widget": { "title": "Architecture Check", "description": "Widget showing architecture validation results" }
+    },
+    {
+      "id": "eval-24",
+      "prompt": "Test that the deployment via `wrangler deploy` succeeds and the live MCP URL `https://learn-mcp-step-17.zartajalichanna25.workers.dev/mcp` is reachable and returns the expected MCP capabilities listing.",
+      "expected_tool": "wrangler-deploy",
+      "expected_args": { "url": "https://learn-mcp-step-17.zartajalichanna25.workers.dev/mcp", "check_capabilities": true },
+      "widget": { "title": "Deploy Status", "description": "Widget showing deploy URL and status" }
+    },
+    {
+      "id": "eval-25",
+      "prompt": "Verify that the NOTES.md file in the step folder contains the live /mcp URL as its first line, a done-when sentence, 'By the end I want to understand…', 10 practice answers, 3 reflection lines, and an evals reason section.",
+      "expected_tool": "notes-validate",
+      "expected_args": { "check_structure": true },
+      "widget": { "title": "Notes Validator", "description": "Widget verifying NOTES.md structure" }
+    },
+    {
+      "id": "eval-26",
+      "prompt": "Test that the .dev.vars.example file has placeholder values for BETTER_AUTH_SECRET, REQUEST_STATE_SECRET, DATABASE_URL, MIGRATION_DATABASE_URL, MCP_RESOURCE_URL, and SEED_ORG_ID, and that no real secrets are committed.",
+      "expected_tool": "dev-validate",
+      "expected_args": { "check_placeholders": true, "no_secrets": true },
+      "widget": { "title": "Dev Vars Validator", "description": "Widget checking .dev.vars compliance" }
+    },
+    {
+      "id": "eval-27",
+      "prompt": "Evaluate the manual pass in claude.ai: can the model correctly use the MCP connector to list all available tools, their schemas, and serve a generative UI widget for the sales dashboard?",
+      "expected_tool": "mcp-connector",
+      "expected_args": { "client": "claude.ai", "action": "list-tools+widget" },
+      "widget": { "title": "Manual Pass — Claude", "description": "Claude.ai MCP connector results" }
+    },
+    {
+      "id": "eval-28",
+      "prompt": "Evaluate the manual pass in ChatGPT: can the model correctly use the MCP connector to list all available tools, their schemas, and serve a generative UI widget for the sales dashboard?",
+      "expected_tool": "mcp-connector",
+      "expected_args": { "client": "ChatGPT", "action": "list-tools+widget" },
+      "widget": { "title": "Manual Pass — ChatGPT", "description": "ChatGPT MCP connector results" }
+    },
+    {
+      "id": "eval-29",
+      "prompt": "Verify that the CI workflow `.github/workflows/step-17-testing-and-observability.yml` runs `npm test`, `npm run typecheck`, and `npm run deploy` on a manual dispatch, and that the deploy job is marked manual (not automatic).",
+      "expected_tool": "ci-workflow",
+      "expected_args": { "workflow": "step-17-testing-and-observability.yml", "jobs": ["test", "deploy", "manual-dispatch"] },
+      "widget": { "title": "CI Workflow", "description": "GitHub Actions workflow viewer" }
+    },
+    {
+      "id": "eval-30",
+      "prompt": "Test that the MCP resource at /mcp supports streamable HTTP transport, returns the correct capabilities for all 30+ tools defined in the server, and that the /mcp health endpoint returns 200 OK with a valid JSON capabilities object.",
+      "expected_tool": "mcp-capabilities",
+      "expected_args": { "endpoint": "/mcp", "transport": "streamable-http", "capabilities_count": 30 },
+      "widget": { "title": "MCP Capabilities", "description": "Widget showing MCP capabilities listing" }
+    }
+  ]
+}

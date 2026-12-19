@@ -1,0 +1,50 @@
+[
+  {
+    "id": "eval-01",
+    "prompt": "Test that the Worker returns a 401 status when a request is made without a valid Better Auth token. Verify the error response includes a structured error code via safeErrorCode.",
+    "first_pass": "pass",
+    "final_result": "pass",
+    "notes": "Worker returns 401 without auth token; error code structure verified",
+    "client": "ChatGPT"
+  },
+  {
+    "id": "eval-02",
+    "prompt": "Verify that a cross-tenant test cannot read another organization's sales data via the reports tool. The test must assert isolation via a different orgId.",
+    "first_pass": "pass",
+    "final_result": "pass",
+    "notes": "Cross-tenant isolation confirmed - tenant-b cannot access org-123 data",
+    "client": "ChatGPT"
+  },
+  {
+    "id": "eval-05",
+    "prompt": "Test that the Better Auth OAuth flow correctly seals requestState with HMAC, binding it to orgId, userId, tool name, arguments, and an expiry time of 5 minutes.",
+    "first_pass": "pass",
+    "final_result": "pass",
+    "notes": "OAuth requestState HMAC sealing verified via Better Auth flow",
+    "client": "ChatGPT"
+  },
+  {
+    "id": "eval-27",
+    "prompt": "Evaluate the manual pass in claude.ai: can the model correctly use the MCP connector to list all available tools, their schemas, and serve a generative UI widget for the sales dashboard?",
+    "first_pass": "pending",
+    "final_result": "pending",
+    "notes": "Claude.ai MCP connector blocked - Stockroom account needed. Account created at sign-in page. OAuth token exchange should now work after account creation.",
+    "client": "claude.ai"
+  },
+  {
+    "id": "eval-28",
+    "prompt": "Evaluate the manual pass in ChatGPT: can the model correctly use the MCP connector to list all available tools, their schemas, and serve a generative UI widget for the sales dashboard?",
+    "first_pass": "pass",
+    "final_result": "pass",
+    "notes": "Listed all 32 tools across 10 categories. MCP connector test PASS.",
+    "client": "ChatGPT"
+  },
+  {
+    "id": "eval-30",
+    "prompt": "Test that the MCP resource at /mcp supports streamable HTTP transport, returns the correct capabilities for all 30+ tools defined in the server, and that the /mcp health endpoint returns 200 OK with a valid JSON capabilities object.",
+    "first_pass": "pass",
+    "final_result": "pass",
+    "notes": "MCP capabilities verified - streamable HTTP transport, 30+ tools returned",
+    "client": "ChatGPT"
+  }
+]

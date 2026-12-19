@@ -1,0 +1,5 @@
+/* Step 17 Widget Styles */
+:root {
+  --view-name: __STOCKROOM_VIEW_NAME__;
+  --view-title: __STOCKROOM_TITLE__;
+}
