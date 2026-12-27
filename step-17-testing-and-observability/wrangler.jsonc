@@ -32,14 +32,14 @@
     {
       "binding": "AUTH_DB",
       "database_name": "learn-mcp-step-17-auth",
-      "database_id": "17fb11fc-5be7-4bf2-a0b5-16be6865ccc1",
+      "database_id": "9e47c9ed-30fe-48ff-b69c-a99005db7556",
       "migrations_dir": "migrations"
     }
   ],
 	"kv_namespaces": [
 		{
 			"binding": "SETTINGS",
-			"id": "aec6a738b2664c8fb3c68091a8ed68b4"
+			"id": "0b221159321941af9d749bf583f7786d"
 		}
 	],
 	// This account has hit its free-plan Hyperdrive limit. The router falls
