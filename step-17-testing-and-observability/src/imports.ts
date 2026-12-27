@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/server";
+import { withToolTracing, productionAdapter } from "./tracing";
 import { confirmationFields } from "./confirmation";
 import { forTenant, type Db } from "./db";
 import type { TenantContext } from "./types";
@@ -138,17 +139,23 @@ export function registerImportTools(
   db: Db,
   deps: RegisterImportDeps,
 ): void {
+  const bulkImportOrdersSchema = z
+    .object({
+      csv: z.string().min(1).max(MAX_CSV_BYTES).describe("CSV text including header row."),
+    })
+    .extend(confirmationFields);
+
+  const getImportStatusSchema = z.object({
+    import_id: z.string().min(1).max(200).optional().describe("Omit to list your recent imports."),
+  });
+
   server.registerTool(
     "bulk_import_orders",
     {
       title: "Bulk import orders",
       description:
         "Import many orders from CSV in the background. CSV header must include customer_id,order_date,product_id,quantity. Checks header + size, records a new import for the signed-in company, splits rows into batches of 50, and returns an import ID immediately. Use for large imports; chat keeps answering.",
-      inputSchema: z
-        .object({
-          csv: z.string().min(1).max(MAX_CSV_BYTES).describe("CSV text including header row."),
-        })
-        .extend(confirmationFields),
+      inputSchema: bulkImportOrdersSchema,
       outputSchema: z.object({
         import_id: z.string(),
         total_rows: z.number().int().nonnegative(),
@@ -161,7 +168,7 @@ export function registerImportTools(
         openWorldHint: false,
       },
     },
-    async ({ csv }) => {
+    withToolTracing("bulk_import_orders", bulkImportOrdersSchema, async ({ csv }) => {
       if (tenant === null) {
         return { content: [{ type: "text", text: "Sign in before importing." }], isError: true };
       }
@@ -220,7 +227,7 @@ export function registerImportTools(
         content: [{ type: "text", text: `Started import ${importId}: ${totalRows} row(s) in ${batches.length} batch(es). Check status with get_import_status.` }],
         structuredContent: { import_id: importId, total_rows: totalRows, batches_sent: batches.length },
       };
-    },
+    }, productionAdapter, () => tenant),
   );
 
   server.registerTool(
@@ -229,9 +236,7 @@ export function registerImportTools(
       title: "Get import status",
       description:
         "Return rows done, rows failed with reasons, and whether an import is finished. Only the caller's own imports. Summarize failures if there are many.",
-      inputSchema: z.object({
-        import_id: z.string().min(1).max(200).optional().describe("Omit to list your recent imports."),
-      }),
+      inputSchema: getImportStatusSchema,
       outputSchema: z.object({
         imports: z.array(z.object({
           import_id: z.string(),
@@ -247,7 +252,7 @@ export function registerImportTools(
       }),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
-    async ({ import_id }) => {
+    withToolTracing("get_import_status", getImportStatusSchema, async ({ import_id }) => {
       if (tenant === null) {
         return { content: [{ type: "text", text: "Sign in before checking imports." }], isError: true };
       }
@@ -294,7 +299,7 @@ export function registerImportTools(
         ...(i.failed_rows_omitted > 0 ? [`  ...${i.failed_rows_omitted} more failed row(s); see failed_rows_omitted / query a narrower import.`] : []),
       ]);
       return { content: [{ type: "text", text: lines.length > 0 ? lines.join("\n") : "No imports." }], structuredContent: { imports: result } };
-    },
+    }, productionAdapter, () => tenant),
   );
 }
 

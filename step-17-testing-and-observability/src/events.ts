@@ -13,6 +13,7 @@
  */
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { withToolTracing, productionAdapter } from "./tracing";
 import { confirmationFields } from "./confirmation";
 import { forTenant, type Db, type QueryRow } from "./db";
 import {
@@ -605,6 +606,17 @@ function matchesSubscription(
   return true;
 }
 
+const listRecentEventsSchema = z.object({
+  limit: z.number().int().min(1).max(50).optional(),
+});
+
+const setSalesThresholdSchema = z
+  .object({
+    // numeric(12,2): up to 10 digits before the decimal point.
+    threshold: z.string().regex(/^\d{1,10}(\.\d{1,2})?$/),
+  })
+  .extend(confirmationFields);
+
 const recentEventsSchema = z.object({
   events: z.array(
     z.object({
@@ -630,9 +642,7 @@ export function registerEventTools(
       title: "List recent business events",
       description:
         "Return the most recent order.created and sales.threshold_reached events for the signed-in company. Use this when the client does not support the MCP Events extension and the user asks what happened recently.",
-      inputSchema: z.object({
-        limit: z.number().int().min(1).max(50).optional(),
-      }),
+      inputSchema: listRecentEventsSchema,
       outputSchema: recentEventsSchema,
       annotations: {
         readOnlyHint: true,
@@ -642,7 +652,7 @@ export function registerEventTools(
       },
       _meta: { ui: { resourceUri: "ui://stockroom/event-feed.html" } },
     },
-    async ({ limit }) => {
+    withToolTracing("list_recent_events", listRecentEventsSchema, async ({ limit }) => {
       if (tenant === null) return toolError("Sign in before listing events.");
       const events = await listRecentEvents(db, tenant.orgId, limit ?? 20);
       return {
@@ -662,7 +672,7 @@ export function registerEventTools(
         ],
         structuredContent: { events },
       };
-    },
+    }, productionAdapter, () => tenant),
   );
 
   server.registerTool(
@@ -671,12 +681,7 @@ export function registerEventTools(
       title: "Set the monthly sales threshold",
       description:
         "Set the monthly revenue threshold that triggers a sales.threshold_reached event for the signed-in company. Only an admin or owner may change it.",
-      inputSchema: z
-        .object({
-          // numeric(12,2): up to 10 digits before the decimal point.
-          threshold: z.string().regex(/^\d{1,10}(\.\d{1,2})?$/),
-        })
-        .extend(confirmationFields),
+      inputSchema: setSalesThresholdSchema,
       outputSchema: z.object({ threshold: z.string() }),
       annotations: {
         readOnlyHint: false,
@@ -685,7 +690,7 @@ export function registerEventTools(
         openWorldHint: false,
       },
     },
-    async ({ threshold }) => {
+    withToolTracing("set_sales_threshold", setSalesThresholdSchema, async ({ threshold }) => {
       if (tenant === null) return toolError("Sign in before changing the threshold.");
       if (tenant.role !== "admin" && tenant.role !== "owner") {
         return toolError("Only an admin or owner can change the sales threshold.");
@@ -703,6 +708,6 @@ export function registerEventTools(
         content: [{ type: "text" as const, text: `Monthly threshold set to ${threshold}.` }],
         structuredContent: { threshold },
       };
-    },
+    }, productionAdapter, () => tenant),
   );
 }

@@ -6,6 +6,7 @@ import type {
 } from "cloudflare:workers";
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { withToolTracing, productionAdapter } from "./tracing";
 import { confirmationFields } from "./confirmation";
 import { forTenant, type Db, type QueryRow } from "./db";
 import type { RouterEnv } from "./router";
@@ -542,6 +543,26 @@ export interface ReportDependencies {
   authDb?: D1Database;
 }
 
+const startSalesReportSchema = z.object({
+  year: z
+    .number()
+    .int()
+    .min(2000)
+    .max(2100)
+    .optional()
+    .describe("Four-digit year to report on. Defaults to this year."),
+});
+
+const getReportStatusSchema = z.object({
+  runId: z.string().min(1).max(200).describe("The run ID returned by start_sales_report."),
+});
+
+const approveReportSchema = z
+  .object({
+    runId: z.string().min(1).max(200).describe("The run ID returned by start_sales_report."),
+  })
+  .extend(confirmationFields);
+
 export function registerReportTools(
   server: McpServer,
   tenant: TenantContext | null,
@@ -554,15 +575,7 @@ export function registerReportTools(
       title: "Start a year-end sales report",
       description:
         "Start a durable year-end sales report for the signed-in company and return a run ID immediately. The report is built in the background in ordered, retry-safe steps and then waits for an admin's approval. Use it, then call get_report_status to check on the run; do not wait for the whole report in one call.",
-      inputSchema: z.object({
-        year: z
-          .number()
-          .int()
-          .min(2000)
-          .max(2100)
-          .optional()
-          .describe("Four-digit year to report on. Defaults to this year."),
-      }),
+      inputSchema: startSalesReportSchema,
       outputSchema: z.object({
         runId: z.string(),
         year: z.number().int(),
@@ -575,7 +588,7 @@ export function registerReportTools(
         openWorldHint: false,
       },
     },
-    async ({ year }) => {
+    withToolTracing("start_sales_report", startSalesReportSchema, async ({ year }) => {
       if (tenant === null) return toolError("Sign in before starting a report.");
       if (deps.workflow === undefined) {
         return toolError(
@@ -626,7 +639,7 @@ export function registerReportTools(
         ),
         structuredContent: { runId, year: reportYear, status: "queued" },
       };
-    },
+    }, productionAdapter, () => tenant),
   );
 
   server.registerTool(
@@ -635,13 +648,7 @@ export function registerReportTools(
       title: "Check a sales report",
       description:
         "Return the status of one year-end report run: queued, running, awaiting_approval, approved, published, refused or failed, with the finished summary once it exists. Only a run that belongs to the signed-in company is returned. Use it to check on a run started with start_sales_report.",
-      inputSchema: z.object({
-        runId: z
-          .string()
-          .min(1)
-          .max(200)
-          .describe("The run ID returned by start_sales_report."),
-      }),
+      inputSchema: getReportStatusSchema,
       outputSchema: z.object({
         runId: z.string(),
         year: z.number().int(),
@@ -660,7 +667,7 @@ export function registerReportTools(
         openWorldHint: false,
       },
     },
-    async ({ runId }) => {
+    withToolTracing("get_report_status", getReportStatusSchema, async ({ runId }) => {
       if (tenant === null) return toolError("Sign in before checking a report.");
 
       const report = await loadReport(db, tenant.orgId, runId);
@@ -709,7 +716,7 @@ export function registerReportTools(
             report.status === "awaiting_approval" && isAdminRole(tenant.role),
         },
       };
-    },
+    }, productionAdapter, () => tenant),
   );
 
   server.registerTool(
@@ -718,15 +725,7 @@ export function registerReportTools(
       title: "Approve a sales report",
       description:
         "Approve a finished year-end report so its Workflow can re-check authority and publish it. Only an admin or owner of the signed-in company may approve, and only a run that belongs to that company. Use when an admin asks to approve a report.",
-      inputSchema: z
-        .object({
-          runId: z
-            .string()
-            .min(1)
-            .max(200)
-            .describe("The run ID returned by start_sales_report."),
-        })
-        .extend(confirmationFields),
+      inputSchema: approveReportSchema,
       outputSchema: z.object({
         runId: z.string(),
         approved: z.boolean(),
@@ -739,7 +738,7 @@ export function registerReportTools(
         openWorldHint: false,
       },
     },
-    async ({ runId }) => {
+    withToolTracing("approve_report", approveReportSchema, async ({ runId }) => {
       if (tenant === null) return toolError("Sign in before approving a report.");
       if (deps.workflow === undefined) {
         return toolError("Durable reports are not configured.");
@@ -809,7 +808,7 @@ export function registerReportTools(
         ),
         structuredContent: { runId, approved: true, status: "approved" },
       };
-    },
+    }, productionAdapter, () => tenant),
   );
 }
 

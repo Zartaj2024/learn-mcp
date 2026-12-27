@@ -1,5 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { withToolTracing, productionAdapter } from "./tracing";
 import { confirmationFields } from "./confirmation";
 import { forTenant, type Db } from "./db";
 import { assertVectors, type Embedder } from "./embeddings";
@@ -291,7 +292,7 @@ export function registerRetrievalTools(
       }),
       annotations: readOnlyAnnotations,
     },
-    async ({ question, limit }) => {
+    withToolTracing("search_sales_policy", searchSchema, async ({ question, limit }) => {
       if (tenant === null) return toolError("Sign in before calling this tool.");
       const { passages, threshold } = await searchPolicyPassages(
         db,
@@ -334,7 +335,7 @@ export function registerRetrievalTools(
           passages,
         },
       };
-    },
+    }, productionAdapter, () => tenant),
   );
 
   server.registerTool(
@@ -351,7 +352,7 @@ export function registerRetrievalTools(
       }),
       annotations: readOnlyAnnotations,
     },
-    async ({ query, limit }) => {
+    withToolTracing("find_products", productSearchSchema, async ({ query, limit }) => {
       if (tenant === null) return toolError("Sign in before calling this tool.");
       const products = await findProductsByMeaning(
         db,
@@ -376,7 +377,7 @@ export function registerRetrievalTools(
         content: textContent(message),
         structuredContent: { query, model: embedder.name, products },
       };
-    },
+    }, productionAdapter, () => tenant),
   );
 
   server.registerTool(
@@ -394,7 +395,7 @@ export function registerRetrievalTools(
       }),
       annotations: writeAnnotations,
     },
-    async ({ documentId, title, content }) => {
+    withToolTracing("add_policy_document", addDocumentSchema, async ({ documentId, title, content }) => {
       if (tenant === null) return toolError("Sign in before calling this tool.");
       if (!isAdmin(tenant)) {
         return toolError(
@@ -424,6 +425,6 @@ export function registerRetrievalTools(
           error instanceof Error ? error.message : "The document could not be stored.",
         );
       }
-    },
+    }, productionAdapter, () => tenant),
   );
 }

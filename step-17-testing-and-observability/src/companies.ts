@@ -1,5 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { withToolTracing, productionAdapter } from "./tracing";
 import { confirmationFields } from "./confirmation";
 import { forTenant, type Db, type QueryRow } from "./db";
 import type { MembershipDirectory } from "./directory";
@@ -35,6 +36,30 @@ const writeAnnotations = {
   idempotentHint: false,
   openWorldHint: false,
 } as const;
+
+const updateCompanySettingsSchema = z
+  .object({
+    currency: z
+      .string()
+      .regex(/^[A-Z]{3}$/, "Use a three-letter currency code.")
+      .optional(),
+    fiscalYearStartMonth: z.number().int().min(1).max(12).optional(),
+    salesThreshold: z.number().min(0).max(1_000_000_000).optional(),
+  })
+  .extend(confirmationFields);
+
+const inviteMemberSchema = z
+  .object({
+    email: z.string().email().max(320),
+    role: z.enum(["admin", "member"]),
+  })
+  .extend(confirmationFields);
+
+const removeMemberSchema = z
+  .object({
+    identifier: z.string().min(1).max(320),
+  })
+  .extend(confirmationFields);
 
 function textContent(text: string) {
   return [{ type: "text" as const, text }];
@@ -143,7 +168,7 @@ export function registerCompanyTools(
       }),
       annotations: readOnlyAnnotations,
     },
-    async () => {
+    withToolTracing("list_my_companies", z.object({}), async () => {
       if (tenant === null) return toolError("Sign in before calling this tool.");
       const companies = await directory.listForUser(tenant.userId);
       const lines = companies.map(
@@ -162,7 +187,7 @@ export function registerCompanyTools(
         ),
         structuredContent: { companies, currentOrgId: tenant.orgId },
       };
-    },
+    }, productionAdapter, () => tenant),
   );
 
   server.registerTool(
@@ -178,7 +203,7 @@ export function registerCompanyTools(
       }),
       annotations: readOnlyAnnotations,
     },
-    async () => {
+    withToolTracing("get_company_settings", z.object({}), async () => {
       if (tenant === null) return toolError("Sign in before calling this tool.");
 
       const cached = await cache.get(tenant.orgId);
@@ -211,7 +236,7 @@ export function registerCompanyTools(
         ),
         structuredContent: { settings, source },
       };
-    },
+    }, productionAdapter, () => tenant),
   );
 
   server.registerTool(
@@ -220,23 +245,14 @@ export function registerCompanyTools(
       title: "Update company settings",
       description:
         "Change the signed-in company's currency, fiscal year start month or sales threshold. Admin only. Saves to the company's database and clears the cached copy.",
-      inputSchema: z
-        .object({
-          currency: z
-            .string()
-            .regex(/^[A-Z]{3}$/, "Use a three-letter currency code.")
-            .optional(),
-          fiscalYearStartMonth: z.number().int().min(1).max(12).optional(),
-          salesThreshold: z.number().min(0).max(1_000_000_000).optional(),
-        })
-        .extend(confirmationFields),
+      inputSchema: updateCompanySettingsSchema,
       outputSchema: z.object({
         settings: settingsShape,
         source: z.literal("database"),
       }),
       annotations: writeAnnotations,
     },
-    async (input) => {
+    withToolTracing("update_company_settings", updateCompanySettingsSchema, async (input) => {
       if (tenant === null) return toolError("Sign in before calling this tool.");
       if (!isAdmin(tenant)) {
         return toolError(
@@ -277,7 +293,7 @@ export function registerCompanyTools(
         if (error instanceof ValidationError) return toolError(error.message);
         return toolError("Could not save company settings. Try again.");
       }
-    },
+    }, productionAdapter, () => tenant),
   );
 
   server.registerTool(
@@ -286,12 +302,7 @@ export function registerCompanyTools(
       title: "Invite a member",
       description:
         "Record an invitation for someone to join the signed-in company with the member or admin role. Admin only. No email is sent; the invitation is stored for the person to accept.",
-      inputSchema: z
-        .object({
-          email: z.string().email().max(320),
-          role: z.enum(["admin", "member"]),
-        })
-        .extend(confirmationFields),
+      inputSchema: inviteMemberSchema,
       outputSchema: z.object({
         invitation: z.object({
           id: z.string(),
@@ -302,7 +313,7 @@ export function registerCompanyTools(
       }),
       annotations: writeAnnotations,
     },
-    async ({ email, role }) => {
+    withToolTracing("invite_member", inviteMemberSchema, async ({ email, role }) => {
       if (tenant === null) return toolError("Sign in before calling this tool.");
       if (!isAdmin(tenant)) {
         return toolError("Only a company admin can invite members.");
@@ -324,7 +335,7 @@ export function registerCompanyTools(
         if (error instanceof ValidationError) return toolError(error.message);
         return toolError("Could not record the invitation. Try again.");
       }
-    },
+    }, productionAdapter, () => tenant),
   );
 
   server.registerTool(
@@ -333,11 +344,7 @@ export function registerCompanyTools(
       title: "Remove a member",
       description:
         "Remove someone from the signed-in company by email or member ID. Admin only. The removed member loses access on their next call. The last admin cannot be removed.",
-      inputSchema: z
-        .object({
-          identifier: z.string().min(1).max(320),
-        })
-        .extend(confirmationFields),
+      inputSchema: removeMemberSchema,
       outputSchema: z.object({
         removed: z.object({
           memberId: z.string(),
@@ -351,7 +358,7 @@ export function registerCompanyTools(
         openWorldHint: false,
       },
     },
-    async ({ identifier }) => {
+    withToolTracing("remove_member", removeMemberSchema, async ({ identifier }) => {
       if (tenant === null) return toolError("Sign in before calling this tool.");
       if (!isAdmin(tenant)) {
         return toolError("Only a company admin can remove members.");
@@ -372,6 +379,6 @@ export function registerCompanyTools(
         if (error instanceof NotFoundError) return toolError("Member not found.");
         return toolError("Could not remove the member. Try again.");
       }
-    },
+    }, productionAdapter, () => tenant),
   );
 }

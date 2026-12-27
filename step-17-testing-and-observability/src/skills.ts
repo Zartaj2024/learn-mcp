@@ -1,5 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { withToolTracing, productionAdapter } from "./tracing";
 import type { TenantContext, TenantTier } from "./types";
 
 /**
@@ -115,6 +116,12 @@ export function skillsForTenant(tenant: TenantContext): SkillDefinition[] {
   // database and filtered by org_id.
 }
 
+const listSkillsSchema = z.object({});
+const callSkillSchema = z.object({
+  name: z.string().describe("The name of the skill to invoke."),
+  arguments: z.object({}).passthrough().describe("The arguments to pass to the skill."),
+});
+
 /** Registers skill-related tools on the MCP server. */
 export function registerSkills(server: McpServer, tenant: TenantContext | null): void {
   const availableSkills = tenant ? skillsForTenant(tenant) : [];
@@ -128,7 +135,7 @@ export function registerSkills(server: McpServer, tenant: TenantContext | null):
         "reusable procedures the model can invoke through call_skill. Shared " +
         "skills are available to every company; per-company skills are only " +
         "available to the caller's own company.",
-      inputSchema: z.object({}),
+      inputSchema: listSkillsSchema,
       outputSchema: z.object({
         skills: z.array(
           z.object({
@@ -145,7 +152,7 @@ export function registerSkills(server: McpServer, tenant: TenantContext | null):
         openWorldHint: false,
       },
     },
-    async () => {
+    withToolTracing("list_skills", listSkillsSchema, async () => {
       if (tenant === null) {
         return {
           content: [{ type: "text", text: "Sign in before listing skills." }],
@@ -169,7 +176,7 @@ export function registerSkills(server: McpServer, tenant: TenantContext | null):
           })),
         },
       };
-    },
+    }, productionAdapter, () => tenant),
   );
 
   server.registerTool(
@@ -179,13 +186,7 @@ export function registerSkills(server: McpServer, tenant: TenantContext | null):
       description:
         "Invokes a skill by name. The skill must be available to the " +
         "signed-in company (see list_skills).",
-      inputSchema: z.object({
-        name: z.string().describe("The name of the skill to invoke."),
-        arguments: z
-          .object({})
-          .passthrough()
-          .describe("The arguments to pass to the skill."),
-      }),
+      inputSchema: callSkillSchema,
       outputSchema: z.object({
         result: z.string(),
       }),
@@ -196,7 +197,7 @@ export function registerSkills(server: McpServer, tenant: TenantContext | null):
         openWorldHint: false,
       },
     },
-    async (args) => {
+    withToolTracing("call_skill", callSkillSchema, async (args) => {
       if (tenant === null) {
         return {
           content: [{ type: "text", text: "Sign in before calling a skill." }],
@@ -218,6 +219,6 @@ export function registerSkills(server: McpServer, tenant: TenantContext | null):
       }
 
       return skill.handler(args.arguments as Record<string, unknown>, tenant);
-    },
+    }, productionAdapter, () => tenant),
   );
 }

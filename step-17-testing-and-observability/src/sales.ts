@@ -1,5 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { withToolTracing, productionAdapter } from "./tracing";
 import { forTenant, type Db, type QueryRow } from "./db";
 import type { TenantContext } from "./types";
 
@@ -373,6 +374,10 @@ export async function compareDesigns(
   });
 }
 
+const describeSchemaSchema = z.object({});
+const answerBusinessQuestionSchema = z.object({ question: questionSchema });
+const compareDesignsSchema = z.object({ question: compareQuestionSchema });
+
 /** Register the three read-only sales tools. The model never supplies SQL. */
 export function registerSalesTools(
   server: McpServer,
@@ -385,14 +390,14 @@ export function registerSalesTools(
       title: "Describe the sales schema",
       description:
         "List the sales tables, columns and keys so you can explain how customers, categories, products, orders and order items relate. Use before answering a schema-design question.",
-      inputSchema: z.object({}),
+      inputSchema: describeSchemaSchema,
       outputSchema: z.object({
         columns: rowsSchema,
         keys: rowsSchema,
       }),
       annotations: readOnlyAnnotations,
     },
-    async () => {
+    withToolTracing("describe_schema", describeSchemaSchema, async () => {
       if (tenant === null) return toolError("Sign in before calling this tool.");
       const schema = await describeSchema(db, tenant.orgId);
       const tableNames = [...new Set(schema.columns.map((row) => String(row.table)))];
@@ -402,7 +407,7 @@ export function registerSalesTools(
         ),
         structuredContent: schema,
       };
-    },
+    }, productionAdapter, () => tenant),
   );
 
   server.registerTool(
@@ -411,7 +416,7 @@ export function registerSalesTools(
       title: "Answer a business question",
       description:
         "Answer one of ten named sales questions with a fixed, tenant-scoped SQL query. Never sends model-written SQL. Use for revenue, products, customers, categories and order questions.",
-      inputSchema: z.object({ question: questionSchema }),
+      inputSchema: answerBusinessQuestionSchema,
       outputSchema: z.object({
         question: questionSchema,
         rowCount: z.number().int().nonnegative(),
@@ -419,7 +424,7 @@ export function registerSalesTools(
       }),
       annotations: readOnlyAnnotations,
     },
-    async ({ question }) => {
+    withToolTracing("answer_business_question", answerBusinessQuestionSchema, async ({ question }) => {
       if (tenant === null) return toolError("Sign in before calling this tool.");
       const rows = await answerBusinessQuestion(db, tenant.orgId, question);
       return {
@@ -428,7 +433,7 @@ export function registerSalesTools(
         ),
         structuredContent: { question, rowCount: rows.length, rows },
       };
-    },
+    }, productionAdapter, () => tenant),
   );
 
   server.registerTool(
@@ -437,7 +442,7 @@ export function registerSalesTools(
       title: "Compare flat and normalized designs",
       description:
         "Run one named question against both the messy flat spreadsheet and the normalized sales tables, then report the differences and anomalies. Use when the user asks why normalization matters.",
-      inputSchema: z.object({ question: compareQuestionSchema }),
+      inputSchema: compareDesignsSchema,
       outputSchema: z.object({
         question: compareQuestionSchema,
         flatRows: rowsSchema,
@@ -447,7 +452,7 @@ export function registerSalesTools(
       }),
       annotations: readOnlyAnnotations,
     },
-    async ({ question }) => {
+    withToolTracing("compare_designs", compareDesignsSchema, async ({ question }) => {
       if (tenant === null) return toolError("Sign in before calling this tool.");
       const result = await compareDesigns(db, tenant.orgId, question);
       const differenceText =
@@ -465,6 +470,6 @@ export function registerSalesTools(
         ),
         structuredContent: result,
       };
-    },
+    }, productionAdapter, () => tenant),
   );
 }

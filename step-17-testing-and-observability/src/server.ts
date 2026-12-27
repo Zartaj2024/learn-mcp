@@ -1,5 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { withToolTracing, productionAdapter } from "./tracing";
 import { registerCompanyTools } from "./companies";
 import type { Db } from "./db";
 import type { MembershipDirectory } from "./directory";
@@ -157,7 +158,7 @@ function registerDraftTools(
         openWorldHint: false,
       },
     },
-    async () => {
+    withToolTracing("view_draft", viewDraftSchema, async () => {
       if (tenant === null || !userObject) {
         return {
           content: [{ type: "text", text: "Sign in before viewing your draft." }],
@@ -190,7 +191,7 @@ function registerDraftTools(
         ],
         structuredContent: data,
       };
-    },
+    }, productionAdapter, () => tenant),
   );
 
   server.registerTool(
@@ -215,7 +216,7 @@ function registerDraftTools(
         openWorldHint: false,
       },
     },
-    async (input) => {
+    withToolTracing("add_to_draft", addToDraftSchema, async (input) => {
       if (tenant === null || !userObject) {
         return {
           content: [{ type: "text", text: "Sign in before adding to your draft." }],
@@ -246,7 +247,7 @@ function registerDraftTools(
         ],
         structuredContent: data,
       };
-    },
+    }, productionAdapter, () => tenant),
   );
 
   server.registerTool(
@@ -266,7 +267,7 @@ function registerDraftTools(
         openWorldHint: false,
       },
     },
-    async (input) => {
+    withToolTracing("clear_draft", clearSchema, async (input) => {
       if (tenant === null || !userObject) {
         return {
           content: [{ type: "text", text: "Sign in before clearing your draft." }],
@@ -281,7 +282,7 @@ function registerDraftTools(
         content: [{ type: "text", text: "Draft order cleared." }],
         structuredContent: { cleared: true },
       };
-    },
+    }, productionAdapter, () => tenant),
   );
 
   server.registerTool(
@@ -313,7 +314,7 @@ function registerDraftTools(
         openWorldHint: false,
       },
     },
-    async (input) => {
+    withToolTracing("submit_draft", submitSchema, async (input) => {
       if (tenant === null || !userObject) {
         return {
           content: [{ type: "text", text: "Sign in before submitting your draft." }],
@@ -399,7 +400,7 @@ function registerDraftTools(
           isError: true,
         };
       }
-    },
+    }, productionAdapter, () => tenant),
   );
 }
 

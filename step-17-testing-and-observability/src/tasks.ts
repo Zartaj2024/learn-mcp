@@ -14,6 +14,7 @@
  */
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { withToolTracing, productionAdapter } from "./tracing";
 import { confirmationFields } from "./confirmation";
 import { forTenant, type Db, type QueryRow } from "./db";
 import {
@@ -681,6 +682,39 @@ function payloadFrom(task: TaskView, year: number | null): TaskStatusPayload {
   };
 }
 
+const generateSalesReportSchema = z.object({
+  year: z
+    .number()
+    .int()
+    .min(2000)
+    .max(2100)
+    .optional()
+    .describe("Four-digit year to report on. Defaults to this year."),
+});
+
+const getReportTaskSchema = z.object({
+  taskId: z.string().min(1).max(200),
+});
+
+const answerReportTaskSchema = z
+  .object({
+    taskId: z.string().min(1).max(200),
+    confirm: z.boolean(),
+  })
+  .extend(confirmationFields);
+
+const cancelReportTaskSchema = z
+  .object({
+    taskId: z.string().min(1).max(200),
+    reason: z
+      .string()
+      .min(1)
+      .max(200)
+      .optional()
+      .describe("Why the task was cancelled."),
+  })
+  .extend(confirmationFields);
+
 export function registerTaskTools(
   server: McpServer,
   tenant: TenantContext | null,
@@ -693,15 +727,7 @@ export function registerTaskTools(
       title: "Start a sales report task",
       description:
         "Start a durable year-end sales report and return a task handle immediately. The Cloudflare Workflow builds it in retry-safe steps and then asks for confirmation to publish. Use get_report_task to watch the task and answer_report_task to confirm. Clients that support the MCP Tasks extension receive a task handle for this same call.",
-      inputSchema: z.object({
-        year: z
-          .number()
-          .int()
-          .min(2000)
-          .max(2100)
-          .optional()
-          .describe("Four-digit year to report on. Defaults to this year."),
-      }),
+      inputSchema: generateSalesReportSchema,
       outputSchema: statusSchema,
       annotations: {
         readOnlyHint: false,
@@ -711,7 +737,7 @@ export function registerTaskTools(
       },
       _meta: { ui: { resourceUri: WIDGET_URIS.taskStatus } },
     },
-    async ({ year }) => {
+    withToolTracing("generate_sales_report", generateSalesReportSchema, async ({ year }) => {
       if (tenant === null) return toolError("Sign in before starting a task.");
       try {
         const reportYear = year ?? new Date().getUTCFullYear();
@@ -728,7 +754,7 @@ export function registerTaskTools(
       } catch {
         return toolError("Could not start the report task. Nothing was published.");
       }
-    },
+    }, productionAdapter, () => tenant),
   );
 
   server.registerTool(
@@ -737,9 +763,7 @@ export function registerTaskTools(
       title: "Check a sales report task",
       description:
         "Return the state of one sales report task: working, input_required, completed, failed or cancelled, with real progress from the Workflow steps and the finished summary when it exists. Only tasks that belong to the signed-in company are returned.",
-      inputSchema: z.object({
-        taskId: z.string().min(1).max(200),
-      }),
+      inputSchema: getReportTaskSchema,
       outputSchema: statusSchema,
       annotations: {
         readOnlyHint: true,
@@ -749,7 +773,7 @@ export function registerTaskTools(
       },
       _meta: { ui: { resourceUri: WIDGET_URIS.taskStatus } },
     },
-    async ({ taskId }) => {
+    withToolTracing("get_report_task", getReportTaskSchema, async ({ taskId }) => {
       if (tenant === null) return toolError("Sign in before checking a task.");
       const row = await loadTask(db, tenant.orgId, taskId);
       if (row === null) {
@@ -773,7 +797,7 @@ export function registerTaskTools(
         content: [{ type: "text" as const, text: lines.join("\n") }],
         structuredContent: payloadFrom(task, row.year),
       };
-    },
+    }, productionAdapter, () => tenant),
   );
 
   server.registerTool(
@@ -782,12 +806,7 @@ export function registerTaskTools(
       title: "Answer a sales report task",
       description:
         "Confirm or decline a report task that is waiting for input. The answer is accepted only from the same user and company that started the task, and only while that user is still a member. Confirm publishes the saved report; decline cancels the task and terminates its Workflow run.",
-      inputSchema: z
-        .object({
-          taskId: z.string().min(1).max(200),
-          confirm: z.boolean(),
-        })
-        .extend(confirmationFields),
+      inputSchema: answerReportTaskSchema,
       outputSchema: statusSchema,
       annotations: {
         readOnlyHint: false,
@@ -797,7 +816,7 @@ export function registerTaskTools(
       },
       _meta: { ui: { resourceUri: WIDGET_URIS.taskStatus } },
     },
-    async ({ taskId, confirm }) => {
+    withToolTracing("answer_report_task", answerReportTaskSchema, async ({ taskId, confirm }) => {
       if (tenant === null) return toolError("Sign in before answering a task.");
       const answers = {
         "confirm-report": {
@@ -819,7 +838,7 @@ export function registerTaskTools(
         ],
         structuredContent: payloadFrom(result.task, row?.year ?? null),
       };
-    },
+    }, productionAdapter, () => tenant),
   );
 
   server.registerTool(
@@ -828,17 +847,7 @@ export function registerTaskTools(
       title: "Cancel a sales report task",
       description:
         "Cancel a report task and terminate the Workflow run behind it, so no report is published later. Only tasks that belong to the signed-in company can be cancelled.",
-      inputSchema: z
-        .object({
-          taskId: z.string().min(1).max(200),
-          reason: z
-            .string()
-            .min(1)
-            .max(200)
-            .optional()
-            .describe("Why the task was cancelled."),
-        })
-        .extend(confirmationFields),
+      inputSchema: cancelReportTaskSchema,
       outputSchema: statusSchema,
       annotations: {
         readOnlyHint: false,
@@ -848,7 +857,7 @@ export function registerTaskTools(
       },
       _meta: { ui: { resourceUri: WIDGET_URIS.taskStatus } },
     },
-    async ({ taskId, reason }) => {
+    withToolTracing("cancel_report_task", cancelReportTaskSchema, async ({ taskId, reason }) => {
       if (tenant === null) return toolError("Sign in before cancelling a task.");
       const task = await cancelTask(
         db,
@@ -867,6 +876,6 @@ export function registerTaskTools(
         ],
         structuredContent: payloadFrom(task, row?.year ?? null),
       };
-    },
+    }, productionAdapter, () => tenant),
   );
 }

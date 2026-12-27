@@ -2,6 +2,7 @@ import {
   registerAppTool,
 } from "@modelcontextprotocol/ext-apps/server";
 import type { McpServer } from "@modelcontextprotocol/server";
+import { withToolTracing, productionAdapter } from "./tracing";
 import { z } from "zod";
 import { forTenant, type Db, type QueryRow } from "./db";
 import type { TenantContext } from "./types";
@@ -56,6 +57,8 @@ const createOrderSchema = z
   })
   .strict()
   .extend(confirmationFields);
+
+const showOrderFormSchema = z.object({});
 
 export class NotFoundError extends Error {}
 export class ValidationError extends Error {}
@@ -455,7 +458,7 @@ export function registerProductionTools(
       annotations: readOnlyAnnotations,
       _meta: { ui: { resourceUri: WIDGET_URIS.ordersTable } },
     },
-    async (input) => {
+    withToolTracing("list_orders", listOrdersSchema, async (input) => {
       if (tenant === null) return toolError("Sign in before calling this tool.");
       try {
         const result = await listOrders(db, tenant.orgId, input);
@@ -494,7 +497,7 @@ export function registerProductionTools(
         if (error instanceof ValidationError) return toolError(error.message);
         return toolError("Could not read orders. Sign in and try again.");
       }
-    },
+    }, productionAdapter, () => tenant),
   );
 
   registerAppTool(
@@ -517,7 +520,7 @@ export function registerProductionTools(
       annotations: readOnlyAnnotations,
       _meta: { ui: { resourceUri: WIDGET_URIS.salesChart } },
     },
-    async (input) => {
+    withToolTracing("get_sales_summary", summarySchema, async (input) => {
       if (tenant === null) return toolError("Sign in before calling this tool.");
       try {
         const result = await getSalesSummary(db, tenant.orgId, input);
@@ -536,7 +539,7 @@ export function registerProductionTools(
       } catch {
         return toolError("Could not summarize sales. Sign in and try again.");
       }
-    },
+    }, productionAdapter, () => tenant),
   );
 
   registerAppTool(
@@ -546,7 +549,7 @@ export function registerProductionTools(
       title: "Open the order form",
       description:
         "Open an interactive order-entry form for the signed-in company. Use only when the user wants to create, enter or record a new order. The form lists that company's customers and products; the user picks a customer, a date and products, and submitting calls the same create_order tool. Returns the choices as text and structured data too, so a host without MCP Apps can still fill an order.",
-      inputSchema: z.object({}),
+      inputSchema: showOrderFormSchema,
       outputSchema: z.object({
         customers: z.array(
           z.object({ customerId: z.string(), name: z.string() }),
@@ -563,7 +566,7 @@ export function registerProductionTools(
       annotations: readOnlyAnnotations,
       _meta: { ui: { resourceUri: WIDGET_URIS.orderForm } },
     },
-    async () => {
+    withToolTracing("show_order_form", showOrderFormSchema, async () => {
       if (tenant === null) return toolError("Sign in before calling this tool.");
       try {
         const options = await orderFormOptions(db, tenant.orgId);
@@ -580,7 +583,7 @@ export function registerProductionTools(
       } catch {
         return toolError("Could not open the order form. Sign in and try again.");
       }
-    },
+    }, productionAdapter, () => tenant),
   );
 
   server.registerTool(
@@ -605,7 +608,7 @@ export function registerProductionTools(
       }),
       annotations: writeAnnotations,
     },
-    async (input) => {
+    withToolTracing("create_order", createOrderSchema, async (input) => {
       if (tenant === null) return toolError("Sign in before calling this tool.");
       try {
         const actor: EventEnvelope = {
@@ -644,6 +647,6 @@ export function registerProductionTools(
           "Could not create the order. Nothing was saved; check the input and try again.",
         );
       }
-    },
+    }, productionAdapter, () => tenant),
   );
 }
