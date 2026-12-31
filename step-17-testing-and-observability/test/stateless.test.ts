@@ -435,6 +435,93 @@ describe("learn-mcp-step-17 production, company and retrieval tools", () => {
     expect(db.calls).toHaveLength(0);
   });
 
+  it("round-trips a cursor through a second list_orders page (fake SQL binding)", async () => {
+    // IMPORTANT: FakeDb does not parse or execute SQL. The row function below
+    // emulates the keyset predicate from the BOUND PARAMETERS, so this test
+    // verifies cursor decode, parameter binding ($6/$7/$8), limit+1 assembly
+    // and nextCursor chaining in the tool. It is NOT a PostgreSQL execution
+    // test: the real (order_date, order_id) row comparison, ORDER BY and
+    // index behaviour are only exercised against a live Neon/Postgres branch.
+    const dataset = [
+      { orderId: "ORD-3", orderDate: "2026-03-03", customer: "C", lines: 1, total: "30.00" },
+      { orderId: "ORD-2", orderDate: "2026-02-02", customer: "B", lines: 1, total: "20.00" },
+      { orderId: "ORD-1", orderDate: "2026-01-01", customer: "A", lines: 1, total: "10.00" },
+    ];
+
+    const db = new FakeDb((text, params) => {
+      if (text.includes('AS "orderId"')) {
+        // Mirrors listOrdersSql parameter order:
+        // $1 org, $2 from, $3 to, $4 customer, $5 product,
+        // $6 cursor date, $7 cursor id, $8 limit+1.
+        const cursorDate = params[5] as string | null;
+        const cursorId = params[6] as string | null;
+        const fetchLimit = params[7] as number;
+
+        let rows = dataset;
+        if (cursorDate && cursorId) {
+          // Emulate: (o.order_date, o.order_id) < ($6::date, $7::text)
+          rows = dataset.filter(
+            (r) =>
+              r.orderDate < cursorDate ||
+              (r.orderDate === cursorDate && r.orderId < cursorId),
+          );
+        }
+        // Emulate LIMIT $8 (the service asks for limit + 1).
+        return rows.slice(0, fetchLimit);
+      }
+      return [];
+    });
+
+    const page1 = await callTool(admin, db, "list_orders", { limit: 2 }, 10);
+    expect(page1.result?.isError).not.toBe(true);
+    const sc1 = page1.result?.structuredContent as {
+      orders: Array<{ orderId: string }>;
+      nextCursor: string | null;
+      hasMore: boolean;
+    };
+
+    expect(sc1.orders.map((o) => o.orderId)).toEqual(["ORD-3", "ORD-2"]);
+    expect(sc1.hasMore).toBe(true);
+    expect(typeof sc1.nextCursor).toBe("string");
+
+    const firstOrdersQuery = db.calls.find((c) => c.text.includes('AS "orderId"'));
+    expect(firstOrdersQuery?.params[5]).toBeNull();
+    expect(firstOrdersQuery?.params[6]).toBeNull();
+    expect(firstOrdersQuery?.params[7]).toBe(3); // limit(2) + 1
+
+    // Feed the opaque cursor back exactly as a client would.
+    const page2 = await callTool(
+      admin,
+      db,
+      "list_orders",
+      { limit: 2, cursor: sc1.nextCursor as string },
+      11,
+    );
+    expect(page2.result?.isError).not.toBe(true);
+    const sc2 = page2.result?.structuredContent as {
+      orders: Array<{ orderId: string }>;
+      nextCursor: string | null;
+      hasMore: boolean;
+    };
+
+    expect(sc2.orders.map((o) => o.orderId)).toEqual(["ORD-1"]);
+    expect(sc2.hasMore).toBe(false);
+    expect(sc2.nextCursor).toBeNull();
+
+    // The cursor decoded to the last row of page 1 and was bound to $6/$7.
+    const secondOrdersQuery = db.calls
+      .filter((c) => c.text.includes('AS "orderId"'))
+      .at(-1);
+    expect(secondOrdersQuery?.params[5]).toBe("2026-02-02");
+    expect(secondOrdersQuery?.params[6]).toBe("ORD-2");
+    expect(secondOrdersQuery?.params[7]).toBe(3);
+
+    // Pages are disjoint and the work stayed in the tenant transaction.
+    const allIds = [...sc1.orders, ...sc2.orders].map((o) => o.orderId);
+    expect(new Set(allIds).size).toBe(allIds.length);
+    expect(db.transactions).toContain(admin.orgId);
+  });
+
   it("summarizes sales by month inside a tenant transaction", async () => {
     const db = salesDb();
     const payload = await callTool(
@@ -512,6 +599,7 @@ describe("learn-mcp-step-17 production, company and retrieval tools", () => {
       ["list_orders", "ui://stockroom/orders-table.html"],
       ["get_sales_summary", "ui://stockroom/sales-chart.html"],
       ["show_order_form", "ui://stockroom/order-form.html"],
+      ["list_recent_events", "ui://stockroom/event-feed.html"],
     ]);
 
     for (const [name, uri] of expected) {

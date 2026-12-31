@@ -20,6 +20,7 @@ import {
   getUserState,
   type EventSubscription,
 } from "./durable-objects";
+import { WIDGET_URIS } from "./widget-uris";
 import type { TenantContext } from "./types";
 
 const DEFAULT_THRESHOLD = "1000.00";
@@ -650,7 +651,7 @@ export function registerEventTools(
         idempotentHint: true,
         openWorldHint: false,
       },
-      _meta: { ui: { resourceUri: "ui://stockroom/event-feed.html" } },
+      _meta: { ui: { resourceUri: WIDGET_URIS.eventFeed } },
     },
     withToolTracing("list_recent_events", listRecentEventsSchema, async ({ limit }) => {
       if (tenant === null) return toolError("Sign in before listing events.");
